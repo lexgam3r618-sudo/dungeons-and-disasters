@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dungeons and Disasters</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="themes.js"></script>
 <style>
 :root{--bg:#1b1a2e;--panel:#2a2850;--accent:#f5b83d;--text:#f3f0ff}
 *{box-sizing:border-box}
@@ -56,7 +56,7 @@ details summary{cursor:pointer;font-weight:700}
  <p id="err" style="color:#ff8a8a;text-align:center"></p>
  <details class="card"><summary>How does this work?</summary>
   <ol><li>The DM (the storyteller) creates a room and shares the code.</li><li>Up to 4 players join with the code.</li><li>The DM picks a theme, sets the scene and moves the party around the map.</li><li>Everyone rolls dice, chats and fights monsters together.</li></ol>
-  <p class="hint">The DM must keep this tab open during the game, because their browser runs the room.</p></details>
+  <p class="hint">If you refresh or lose connection, join again with the same name and code to get your seat back.</p></details>
 </div>
 <div id="game" style="display:none">
  <nav id="tabs"><button class="ghost" data-t="map" onclick="showTab('map')">🗺️ Map</button><button class="ghost" data-t="play" onclick="showTab('play')">🎲 Play</button><button class="ghost" data-t="party" onclick="showTab('party')">🧙 Party</button><button class="ghost" data-t="chat" onclick="showTab('chat')">💬 Chat</button><button class="ghost" data-t="dm" id="dmTab" onclick="showTab('dm')">🛠️ DM tools</button></nav>
@@ -101,122 +101,33 @@ details summary{cursor:pointer;font-weight:700}
 <script>
 const P=[[12,48],[28,29],[46,47],[50,14],[72,30],[86,48],[87,13]];
 const LINKS=[[0,1],[0,2],[1,3],[2,4],[3,4],[4,5],[4,6],[3,6]];
-const T=(n,bg,panel,accent,classes,hooks,mbg,deco,locs)=>({n,bg,panel,accent,classes,hooks,map:{bg:mbg,deco,locs:locs.map(s=>s.split('|'))}});
-const THEMES={
-fantasy:T('⚔️ Medieval Fantasy','#1f1a2e','#2f2850','#f5b83d',['Fighter','Wizard','Rogue','Cleric','Ranger','Paladin'],["A dragon has been seen circling the old keep.","The king's crown has vanished and the tavern is full of suspects.","A map in a dead adventurer's pocket points to a lost dwarven vault."],['#2d4a2b','#6b8a3f'],'🌲⛰️🌿',['🏘️|Oakhaven Village|A quiet village with worried farmers.','🍺|Rusty Tankard Tavern|Rumors and ale flow freely here.','🌲|Whispering Forest|The trees seem to listen.','🏰|Ruined Keep|Crumbling walls hide old secrets.','⛰️|Dragon Peak|A mountain wrapped in smoke.','🕳️|Goblin Caves|Dark tunnels full of snarling.','🗿|Sunken Temple|An ancient shrine half under water.']),
-spongebob:T('🧽 Bikini Bottom','#0b4f7a','#1478a8','#ffe43a',['Fry Cook','Karate Squirrel','Jellyfish Hunter','Grumpy Cashier','Starfish Slacker','Plankton Schemer'],["The secret formula is missing and everyone blames Plankton.","A mysterious fog rolls in and the Flying Dutchman wants a favor.","The Krusty Krab is hosting a talent show with a very strange prize."],['#0a6aa1','#46c6dc'],'🫧🐚🐠',['🍍|Pineapple House|A cozy home under the sea.','🍔|Krusty Krab|The busiest restaurant in town.','🪣|Chum Bucket|A gloomy place full of schemes.','🪼|Jellyfish Fields|Buzzing fields of jellyfish.','🏖️|Goo Lagoon|Sunny beach with surprises.','🕳️|Rock Bottom|A dark and strange trench.','👻|Dutchman Graveyard|Spooky ghost ship wrecks.']),
-adventure:T('🗡️ Land of Ooo','#2a6b3a','#3f8f55','#ffd24d',['Hero Adventurer','Magic Dog','Vampire Rocker','Candy Knight','Ice Wizard','Wild Magic Kid'],["The Candy Kingdom has been turned into a giant sandwich.","A strange comet brings a mathematical monster to Ooo.","The Ice Kingdom is stealing all the music in the land."],['#7ccf80','#f6a9d2'],'🌸🍬🌈',['🌳|Tree Fort|A homey fort in a giant tree.','🍭|Candy Kingdom|Sweet and a bit panicky.','❄️|Ice Kingdom|Frozen halls and a grumpy king.','🔥|Fire Kingdom|Hot tempers and hotter lava.','💜|Lumpy Space|Lumpy things happen here.','😈|Nightosphere|A spooky, loud underworld.','🎸|Marceline Cave|Music echoes off the walls.']),
-modern:T('🏙️ Modern Day','#222831','#393e46','#00adb5',['Detective','Hacker','Street Medic','Journalist','Ex-Soldier','Rich Eccentric'],["A blackout hits the city and something is moving in the subway.","A stranger leaves a locked briefcase and a phone number.","Your small town's annual festival hides a decades-old secret."],['#2b303a','#566176'],'🏢🌃🚗',['🏙️|Downtown Plaza|Busy streets and watching eyes.','🚓|Police Station|Files, coffee and locked rooms.','🚇|Old Subway Station|Flickering lights below the city.','🏥|City Hospital|Quiet halls, urgent whispers.','🎶|Night Club|Loud music, quiet deals.','🏭|Abandoned Warehouse|Something was hidden here.','🌳|Central Park|A calm place to meet.']),
-cyberpunk:T('🌆 Cyberpunk','#12001f','#2b0a4a','#ff2bd6',['Netrunner','Street Samurai','Fixer','Techie','Corp Defector','Cyborg Medic'],["A corp AI has gone rogue and is hiring mercenaries.","A heist on a skyscraper vault goes sideways.","Your implants started receiving a message from a dead friend."],['#12001f','#4a0f6e'],'🌐💾🔷',['🏮|Neon Market|Black-market gear glows in the rain.','🏢|Corp Tower|Glass, guards and secrets.','💉|Back-Alley Clinic|No questions asked.','💻|The Net Cafe|Jack in and disappear.','🚢|Docks|Crates that never get opened.','🥊|Underground Fight Club|Bets, blood and bright lights.','🌃|Rooftop Safehouse|A quiet view of the city.']),
-pirates:T('🏴‍☠️ Pirate Seas','#0d2b3e','#16465f','#e8c07d',['Captain','Quartermaster','Cannoneer','Sea Witch','Navigator','Stowaway'],["A ghost ship appears with your captain's name on its hull.","A kraken guards a treasure island.","The Navy offers a pardon for one impossible job."],['#0d4a73','#35aed0'],'🌊⛵🦜',['⚓|Port Haven|A rowdy harbor town.','💀|Skull Island|Nobody comes back from here.','🐙|Kraken Reef|Tentacles in the shallows.','🏴‍☠️|Smuggler Cove|Hidden docks and shady deals.','💰|Treasure Isle|X marks a very big spot.','⛈️|Storm Passage|Waves as tall as houses.','🏰|Navy Fort|Cannons point at the sea.']),
-western:T('🤠 Wild West','#3b2415','#5c3a22','#e9a14a',['Gunslinger','Sheriff','Outlaw','Preacher','Prospector','Medicine Man'],["A train carrying gold vanishes from the tracks.","A ghost town comes alive every full moon.","A duel at high noon has a supernatural twist."],['#c28a4a','#ecc98a'],'🌵🐎🌾',['🤠|Dusty Town|One street, many secrets.','🍻|The Saloon|Cards, songs and fights.','⭐|Sheriff Office|Wanted posters cover the walls.','⛏️|Gold Mine|Dark shafts and big dreams.','🚂|Train Station|The 5 o'+"'"+'clock is late.','👻|Ghost Town|Doors creak with no wind.','🏜️|Canyon Hideout|The outlaws are camping here.']),
-zombie:T('🧟 Apocalypse','#1a1f18','#2d3a29','#9be564',['Scavenger','Medic','Mechanic','Scout','Survivor Leader','Ex-Chef'],["A radio signal promises a safe zone 100 miles away.","Supplies are low and a locked bunker lies ahead.","A stranger in your group has been bitten and hides it."],['#2a2f26','#55663f'],'🍂🧟🦴',['⛺|Safe Camp|Walls, fires and tired faces.','🛒|Supermarket|Shelves picked clean, almost.','🏥|Hospital|Medicine and moaning in the dark.','⛽|Gas Station|Fuel, if you can reach it.','🪖|Military Bunker|Sealed tight for a reason.','🏚️|Overrun City|Do not make noise here.','📡|Radio Tower|Someone is broadcasting.']),
-space:T('🚀 Space Opera','#05061a','#16194a','#6ec8ff',['Pilot','Engineer','Psychic','Bounty Hunter','Android','Diplomat'],["Your ship picks up a distress call from a long-lost fleet.","A trade deal at a space station is a trap.","An ancient alien artifact starts whispering."],['#05061a','#252a7a'],'✨⭐🌟',['🛰️|Starport Station|Ships, traders and gossip.','🪐|Red Planet|Dust storms and old mines.','☄️|Asteroid Belt|Rocks flying everywhere.','👽|Alien Ruins|Glowing symbols on the walls.','🕳️|Black Hole Lab|Science that bends time.','🌌|Nebula Market|Strange goods in colorful clouds.','🚀|Derelict Ship|Lights on, nobody home.']),
-superhero:T('🦸 Superheroes','#1a1a40','#2d2d7a','#ff4d4d',['Speedster','Brawler','Mastermind','Mystic','Gadgeteer','Shapeshifter'],["A villain gives the city 24 hours to unmask a hero.","A meteor gives powers to ordinary people, including a rival.","Your team is framed for a bank robbery."],['#1d2b6b','#d4453d'],'💥⚡🌟',['🦸|Hero HQ|Your secret base.','🏦|First City Bank|A heist is underway.','⚗️|Research Lab|Experiments gone wrong.','🌆|City Rooftops|The best view for patrols.','🦹|Villain Lair|Traps in every hallway.','🏟️|Stadium|Thousands of people in danger.','🌉|Harbor Bridge|A showdown over the water.'])
-};
 let myId,state=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let peer,conn,isHost=false,room=null,hostMe=null;
-const STATS=['str','dex','con','int','wis','cha'];
-const uid=()=>Math.random().toString(36).slice(2,9);
-const mod=v=>Math.floor(((parseInt(v)||10)-10)/2);
-const d=n=>1+Math.floor(Math.random()*n);
-const makeCode=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join('');};
-function glog(text,kind='sys',extra={}){room.log.push({id:uid(),text,kind,t:Date.now(),...extra});if(room.log.length>200)room.log.shift();}
-function viewFor(p){return {code:room.code,theme:room.theme,loc:room.loc,scene:room.scene,call:room.call,combat:room.combat,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,sheet:x.sheet}))};}
-function pushAll(){room.players.forEach(p=>{const v=viewFor(p);if(p.conn){if(p.conn.open)p.conn.send({type:'state',state:v});}else{state=JSON.parse(JSON.stringify(v));render();}});}
-function sortCombat(c){const cur=c.list[c.turn];c.list.sort((a,b)=>b.init-a.init);c.turn=Math.max(0,c.list.indexOf(cur));}
-function hostHandle(me,m){
-  const dm=me.role==='dm';
-  if(m.type==='chat'){const text=String(m.text||'').trim().slice(0,500);if(text){const to=room.players.find(x=>x.id===m.to&&x.id!==me.id);room.chat.push({id:uid(),from:me.id,name:me.name,to:to?to.id:null,toName:to?to.name:null,text,ic:!!m.ic,t:Date.now()});if(room.chat.length>200)room.chat.shift();}}
-  else if(m.type==='roll'){
-    let sides=[4,6,8,10,12,20,100].includes(m.sides)?m.sides:20;
-    let n=Math.min(Math.max(parseInt(m.count)||1,1),10);
-    let bonus=Math.max(-20,Math.min(20,parseInt(m.mod)||0));
-    let label=String(m.label||'').slice(0,40);
-    const stat=STATS.includes(m.stat)?m.stat:null;
-    if(stat){sides=20;n=1;bonus=(me.sheet?mod(me.sheet[stat]):0)+(parseInt(m.extra)||0);}
-    let mode=['adv','dis'].includes(m.mode)&&sides===20&&n===1?m.mode:'normal';
-    let rolls=Array.from({length:mode==='normal'?n:2},()=>d(sides));
-    let kept=rolls;
-    if(mode==='adv')kept=[Math.max(...rolls)];else if(mode==='dis')kept=[Math.min(...rolls)];
-    const total=kept.reduce((a,b)=>a+b,0)+bonus;
-    const crit=sides===20&&n===1?(kept[0]===20?'crit':kept[0]===1?'fail':''):'';
-    let dc=null,pass=null;
-    if(m.answerCall&&room.call&&!dm){dc=room.call.dc;pass=total>=dc;if(!room.call.done.includes(me.id))room.call.done.push(me.id);}
-    const secret=dm&&!!m.secret;
-    const r={who:me.name,sides,n,rolls,kept,bonus,total,mode,crit,label,dc,pass};
-    const txt=`${secret?'(Secret) ':''}${me.name} rolled ${label?label+' ':''}${n}d${sides}${bonus?(bonus>0?'+':'')+bonus:''}${mode!=='normal'?' ('+(mode==='adv'?'advantage':'disadvantage')+')':''}: [${rolls.join(', ')}] = ${total}`+(crit==='crit'?' NAT 20!':crit==='fail'?' Nat 1...':'')+(dc!==null?` vs DC ${dc}: ${pass?'SUCCESS':'FAIL'}`:'');
-    glog(txt,'roll',{r,dmOnly:secret});
-  }
-  else if(m.type==='scene'&&dm){room.scene=String(m.text||'').slice(0,2000);glog('The DM sets a new scene.');}
-  else if(m.type==='theme'&&dm){room.theme=THEMES[m.theme]?m.theme:'fantasy';room.loc=0;glog('Theme changed to '+THEMES[room.theme].n+'. The party starts at '+THEMES[room.theme].map.locs[0][1]+'.');}
-  else if(m.type==='move'&&dm){const L=THEMES[room.theme].map.locs,i=parseInt(m.loc);if(i>=0&&i<L.length&&i!==room.loc){room.loc=i;glog('The party travels to '+L[i][1]+'.');}}
-  else if(m.type==='sheet'&&!dm&&m.sheet){me.sheet={cls:String(m.sheet.cls||'').slice(0,30),notes:String(m.sheet.notes||'').slice(0,1000)};
-    ['hp','maxhp','ac','str','dex','con','int','wis','cha'].forEach(k=>me.sheet[k]=parseInt(m.sheet[k])||0);}
-  else if(m.type==='hp'&&dm){const p=room.players.find(x=>x.id===m.id);if(p&&p.sheet){p.sheet.hp=Math.max(0,Math.min(p.sheet.maxhp,parseInt(m.hp)||0));glog(`${p.name}'s HP is now ${p.sheet.hp}/${p.sheet.maxhp}.`);}}
-  else if(m.type==='call'&&dm){room.call={label:String(m.label||'Check').slice(0,40),stat:STATS.includes(m.stat)?m.stat:'dex',dc:Math.max(1,Math.min(40,parseInt(m.dc)||10)),done:[]};
-    glog(`The DM calls for ${room.call.label} (${room.call.stat.toUpperCase()}) DC ${room.call.dc}.`);}
-  else if(m.type==='clearcall'&&dm){room.call=null;}
-  else if(m.type==='init'&&!dm){
-    if(!room.combat)room.combat={round:1,turn:0,list:[]};
-    if(!room.combat.list.find(x=>x.id===me.id)){const v=d(20),b=mod(me.sheet.dex),t=v+b;
-      room.combat.list.push({id:me.id,name:me.name,init:t,foe:false});sortCombat(room.combat);
-      glog(`${me.name} rolled initiative: ${v}${b>=0?'+':''}${b} = ${t}`,'roll',{r:{who:me.name,sides:20,n:1,rolls:[v],kept:[v],bonus:b,total:t,mode:'normal',crit:v===20?'crit':v===1?'fail':'',label:'Initiative',dc:null,pass:null}});}
-  }
-  else if(m.type==='addfoe'&&dm){
-    if(!room.combat)room.combat={round:1,turn:0,list:[]};
-    const hp=Math.max(1,parseInt(m.hp)||10);
-    room.combat.list.push({id:uid(),name:String(m.name||'Monster').slice(0,24),init:parseInt(m.init)||d(20),foe:true,hp,maxhp:hp});sortCombat(room.combat);}
-  else if(m.type==='foehp'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){f.hp=Math.max(0,Math.min(f.maxhp,f.hp+(parseInt(m.delta)||0)));if(f.hp===0)glog(f.name+' is down!');}}
-  else if(m.type==='remove'&&dm&&room.combat){const i=room.combat.list.findIndex(x=>x.id===m.id);if(i>=0){room.combat.list.splice(i,1);if(room.combat.turn>=room.combat.list.length)room.combat.turn=0;}}
-  else if(m.type==='next'&&dm&&room.combat&&room.combat.list.length){const c=room.combat;c.turn++;if(c.turn>=c.list.length){c.turn=0;c.round++;}glog(`Round ${c.round}: it is ${c.list[c.turn].name}'s turn.`);}
-  else if(m.type==='endcombat'&&dm){room.combat=null;glog('Combat ended.');}
-  pushAll();
-}
+let ws=null,myName='';
+const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
 function showGame(){$('lobby').style.display='none';$('game').style.display='block';$('hdr').style.display='block';showTab('map');}
+function openWs(first){
+  const proto=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(proto+'://'+location.host);
+  ws.onopen=()=>ws.send(JSON.stringify(first));
+  ws.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.type==='error')$('err').textContent=m.message;
+    if(m.type==='joined'){myId=m.id;if($('lobby').style.display!=='none')showGame();}
+    if(m.type==='state'){state=m.state;render();}};
+  ws.onclose=()=>{if(state){toast('Connection lost. Reconnecting...');setTimeout(()=>openWs({type:'join',name:myName,code:state.code}),2000);}else if(!$('err').textContent)$('err').textContent='Could not reach the game server. Try again in a moment.';};
+}
 function create(){
-  const name=$('name').value.trim().slice(0,20);if(!name){$('err').textContent='Please type your name first.';return;}
-  if(peer)peer.destroy();
-  const code=makeCode();peer=new Peer('dd-'+code);
-  peer.on('error',e=>{if(e.type==='unavailable-id')create();else $('err').textContent='Connection problem: '+e.type;});
-  peer.on('open',()=>{
-    isHost=true;room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null};
-    hostMe={id:uid(),name,role:'dm',sheet:null,conn:null};room.players.push(hostMe);myId=hostMe.id;
-    glog(name+' created the room as DM.');showGame();pushAll();});
-  peer.on('connection',c=>{
-    c.on('data',m=>{
-      if(m.type==='join'&&!c.__p){
-        const nm=String(m.name||'').trim().slice(0,20);
-        if(!nm){c.send({type:'error',message:'Please type your name first.'});return;}
-        if(room.players.filter(p=>p.role==='player').length>=4){c.send({type:'error',message:'This room is full (4 players max).'});return;}
-        const p={id:uid(),name:nm,role:'player',sheet:{cls:'',hp:10,maxhp:10,ac:10,str:10,dex:10,con:10,int:10,wis:10,cha:10,notes:''},conn:c};
-        c.__p=p;room.players.push(p);glog(nm+' joined.');c.send({type:'joined',id:p.id});pushAll();
-      }else if(c.__p){try{hostHandle(c.__p,m);}catch(e){console.error(e);}}
-    });
-    c.on('close',()=>{const p=c.__p;if(!p)return;room.players=room.players.filter(x=>x!==p);
-      if(room.combat)room.combat.list=room.combat.list.filter(x=>x.id!==p.id);glog(p.name+' left.');pushAll();});
-  });
+  myName=$('name').value.trim().slice(0,20);if(!myName){$('err').textContent='Please type your name first.';return;}
+  $('err').textContent='';openWs({type:'create',name:myName});
 }
 function join(){
-  const name=$('name').value.trim().slice(0,20),code=$('code').value.trim().toUpperCase();
-  if(!name){$('err').textContent='Please type your name first.';return;}
+  myName=$('name').value.trim().slice(0,20);const code=$('code').value.trim().toUpperCase();
+  if(!myName){$('err').textContent='Please type your name first.';return;}
   if(code.length!==5){$('err').textContent='Type the 5-character room code from your DM.';return;}
-  if(peer)peer.destroy();
-  peer=new Peer();
-  peer.on('error',e=>{$('err').textContent=e.type==='peer-unavailable'?'Room not found. Check the code and make sure the DM is online.':'Connection problem: '+e.type;});
-  peer.on('open',()=>{
-    conn=peer.connect('dd-'+code,{reliable:true});
-    conn.on('open',()=>conn.send({type:'join',name}));
-    conn.on('data',m=>{
-      if(m.type==='error')$('err').textContent=m.message;
-      if(m.type==='joined'){myId=m.id;showGame();}
-      if(m.type==='state'){state=m.state;render();}});
-    conn.on('close',()=>{if(state)alert('The DM left or the connection dropped. Refresh to rejoin.');});
-  });
+  $('err').textContent='';openWs({type:'join',name:myName,code});
 }
-const send=o=>{if(isHost)hostHandle(hostMe,o);else if(conn&&conn.open)conn.send(o);};
+const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));};
 const me=()=>state.players.find(p=>p.id===myId);
 const hook=()=>{const h=THEMES[state.theme].hooks;return h[Math.floor(Math.random()*h.length)];};
 function copyCode(){if(navigator.clipboard)navigator.clipboard.writeText(state.code);toast('Room code copied');}
@@ -236,7 +147,6 @@ const SKILLS=[['Athletics','str'],['Acrobatics','dex'],['Sleight of Hand','dex']
 $('dieBtns').innerHTML=[4,6,8,10,12,20,100].map(n=>`<button onclick="rollDie(${n})">d${n}</button>`).join('');
 $('themeSel').innerHTML=Object.entries(THEMES).map(([k,t])=>`<option value="${k}">${t.n}</option>`).join('');
 $('themeGrid').innerHTML=Object.entries(THEMES).map(([k,t])=>`<button class="ghost" id="th_${k}" onclick="send({type:'theme',theme:'${k}'})">${t.n}</button>`).join('');
-const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
 function rollDie(n){send({type:'roll',count:+$('cnt').value,sides:n,mod:+$('mod').value,mode:$('mode').value,secret:$('secret').checked});}
 function rollSkill(){const s=SKILLS[$('skill').value];send({type:'roll',stat:s[1],label:s[0],mode:$('mode').value,secret:$('secret').checked});}
 function callRoll(){const s=SKILLS[$('cskill').value];send({type:'call',label:s[0],stat:s[1],dc:+$('dc').value});toast('Roll requested');}
