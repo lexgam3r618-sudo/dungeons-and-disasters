@@ -44,7 +44,7 @@ label.l{display:block;font-size:.85rem;opacity:.8;margin-top:6px}
 details summary{cursor:pointer;font-weight:700}
 </style></head><body>
 <header><div class="logo">🎲 Dungeons and Disasters</div>
-<div id="hdr" style="display:none">Room <span class="code" id="rcode"></span> <button class="mini ghost" onclick="copyCode()">Copy</button> <span id="tname"></span></div></header>
+<div id="hdr" style="display:none">Room <span class="code" id="rcode"></span> <button class="mini ghost" onclick="copyCode()">Copy</button> <select id="themeSel" title="Change theme" onchange="send({type:'theme',theme:this.value})" style="display:none;width:auto;padding:5px 8px"></select><span id="tname"></span></div></header>
 <div class="wrap">
 <div id="lobby">
  <p class="lead">Play tabletop adventures with your friends, right in your browser.</p>
@@ -234,6 +234,7 @@ function renderChat(){
 const SKILLS=[['Athletics','str'],['Acrobatics','dex'],['Sleight of Hand','dex'],['Stealth','dex'],['Arcana','int'],['History','int'],['Investigation','int'],['Nature','int'],['Religion','int'],['Animal Handling','wis'],['Insight','wis'],['Medicine','wis'],['Perception','wis'],['Survival','wis'],['Deception','cha'],['Intimidation','cha'],['Performance','cha'],['Persuasion','cha'],['Strength save','str'],['Dexterity save','dex'],['Constitution save','con'],['Wisdom save','wis']];
 ['skill','cskill'].forEach(id=>SKILLS.forEach((s,i)=>$(id).add(new Option(s[0]+' ('+s[1].toUpperCase()+')',i))));
 $('dieBtns').innerHTML=[4,6,8,10,12,20,100].map(n=>`<button onclick="rollDie(${n})">d${n}</button>`).join('');
+$('themeSel').innerHTML=Object.entries(THEMES).map(([k,t])=>`<option value="${k}">${t.n}</option>`).join('');
 $('themeGrid').innerHTML=Object.entries(THEMES).map(([k,t])=>`<button class="ghost" id="th_${k}" onclick="send({type:'theme',theme:'${k}'})">${t.n}</button>`).join('');
 const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
 function rollDie(n){send({type:'roll',count:+$('cnt').value,sides:n,mod:+$('mod').value,mode:$('mode').value,secret:$('secret').checked});}
@@ -277,7 +278,7 @@ function render(){
   const t=THEMES[state.theme],r=document.documentElement.style;
   r.setProperty('--bg',t.bg);r.setProperty('--panel',t.panel);r.setProperty('--accent',t.accent);
   const dm=me().role==='dm';
-  $('rcode').textContent=state.code;$('tname').textContent=t.n;
+  $('rcode').textContent=state.code;$('tname').textContent=t.n;$('tname').style.display=dm?'none':'inline';$('themeSel').style.display=dm?'inline-block':'none';$('themeSel').value=state.theme;
   $('scene').textContent=state.scene;$('dmTab').style.display=dm?'inline-block':'none';
   $('sheetPanel').style.display=dm?'none':'block';
   $('secretL').style.display=dm?'block':'none';$('initBtn').style.display=dm?'none':'inline-block';
