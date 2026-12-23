@@ -22,6 +22,7 @@ button{background:var(--accent);color:#222;cursor:pointer;font-weight:bold;width
 #dnum.spin{animation:sp .25s linear infinite}@keyframes sp{from{transform:rotate(0) scale(.9)}50%{transform:rotate(180deg) scale(1.1)}to{transform:rotate(360deg) scale(.9)}}
 #dnum.pop{animation:pop .4s ease-out}@keyframes pop{from{transform:scale(2.2)}to{transform:scale(1)}}
 #dlbl{font-size:1.4rem;text-align:center}
+#chatlog{height:220px;overflow:auto;background:#0003;border-radius:8px;padding:8px;margin-bottom:6px}.whisper{color:#d6b3ff}.ic{font-style:italic;color:#ffd9a0}
 .code{font-size:2em;letter-spacing:.2em;color:var(--accent)}
 </style></head><body><div class="wrap">
 <h1>🎲 Dungeons and Disasters</h1>
@@ -47,7 +48,6 @@ button{background:var(--accent);color:#222;cursor:pointer;font-weight:bold;width
   <div id="callbar" class="panel" style="display:none"></div>
   <div class="panel" id="combatP" style="display:none"><h2>Combat</h2><div id="combat"></div></div>
   <div class="panel"><h2>Table log</h2><div id="log"></div>
-   <div class="row"><input id="chat" placeholder="Say something..." onkeydown="if(event.key==='Enter')chatSend()"><button onclick="chatSend()">Send</button></div>
    <div class="row" style="margin-top:8px"><select id="cnt" style="width:60px"><option>1</option><option>2</option><option>3</option><option>4</option></select>
    <select id="sides" style="width:90px"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option selected>20</option><option>100</option></select>
    <input id="mod" type="number" value="0" style="width:70px;flex:none" title="modifier">
@@ -57,6 +57,9 @@ button{background:var(--accent);color:#222;cursor:pointer;font-weight:bold;width
    <div class="row"><select id="skill"></select><button onclick="rollSkill()">Roll check</button><button id="initBtn" onclick="send({type:'init'})">Roll initiative</button></div></div>
  </div><div>
   <div class="panel"><h2>Party</h2><div id="party"></div></div>
+  <div class="panel"><h2>💬 Chat</h2><div id="chatlog"></div>
+   <div class="row"><select id="chatTo" style="width:auto;flex:1"></select><label><input type="checkbox" id="chatIC" style="width:auto"> in character</label></div>
+   <div class="row"><input id="chat" placeholder="Type a message..." onkeydown="if(event.key==='Enter')chatSend()"><button onclick="chatSend()">Send</button></div></div>
   <div class="panel" id="sheetPanel"><h2>My character</h2><div id="sheet"></div><button onclick="saveSheet()">Save sheet</button></div>
  </div></div>
 </div></div>
@@ -85,12 +88,12 @@ const mod=v=>Math.floor(((parseInt(v)||10)-10)/2);
 const d=n=>1+Math.floor(Math.random()*n);
 const makeCode=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join('');};
 function glog(text,kind='sys',extra={}){room.log.push({id:uid(),text,kind,t:Date.now(),...extra});if(room.log.length>200)room.log.shift();}
-function viewFor(p){return {code:room.code,theme:room.theme,scene:room.scene,call:room.call,combat:room.combat,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,sheet:x.sheet}))};}
+function viewFor(p){return {code:room.code,theme:room.theme,scene:room.scene,call:room.call,combat:room.combat,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,sheet:x.sheet}))};}
 function pushAll(){room.players.forEach(p=>{const v=viewFor(p);if(p.conn){if(p.conn.open)p.conn.send({type:'state',state:v});}else{state=JSON.parse(JSON.stringify(v));render();}});}
 function sortCombat(c){const cur=c.list[c.turn];c.list.sort((a,b)=>b.init-a.init);c.turn=Math.max(0,c.list.indexOf(cur));}
 function hostHandle(me,m){
   const dm=me.role==='dm';
-  if(m.type==='chat'){glog(me.name+': '+String(m.text||'').slice(0,500),'chat');}
+  if(m.type==='chat'){const text=String(m.text||'').trim().slice(0,500);if(text){const to=room.players.find(x=>x.id===m.to&&x.id!==me.id);room.chat.push({id:uid(),from:me.id,name:me.name,to:to?to.id:null,toName:to?to.name:null,text,ic:!!m.ic,t:Date.now()});if(room.chat.length>200)room.chat.shift();}}
   else if(m.type==='roll'){
     let sides=[4,6,8,10,12,20,100].includes(m.sides)?m.sides:20;
     let n=Math.min(Math.max(parseInt(m.count)||1,1),10);
@@ -142,7 +145,7 @@ function create(){
   const code=makeCode();peer=new Peer('dd-'+code);
   peer.on('error',e=>{if(e.type==='unavailable-id')create();else $('err').textContent='Connection error: '+e.type;});
   peer.on('open',()=>{
-    isHost=true;room={code,theme:'fantasy',scene:'The adventure awaits...',log:[],players:[],call:null,combat:null};
+    isHost=true;room={code,theme:'fantasy',scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null};
     hostMe={id:uid(),name,role:'dm',sheet:null,conn:null};room.players.push(hostMe);myId=hostMe.id;
     glog(name+' created the room as DM.');showGame();pushAll();});
   peer.on('connection',c=>{
@@ -180,7 +183,15 @@ const send=o=>{if(isHost)hostHandle(hostMe,o);else if(conn&&conn.open)conn.send(
 const me=()=>state.players.find(p=>p.id===myId);
 const hook=()=>{const h=THEMES[state.theme].hooks;return h[Math.floor(Math.random()*h.length)];};
 function setTheme(){send({type:'theme',theme:$('theme').value});}
-function chatSend(){if($('chat').value.trim()){send({type:'chat',text:$('chat').value});$('chat').value='';}}
+function chatSend(){const v=$('chat').value.trim();if(v){send({type:'chat',text:v,to:$('chatTo').value||null,ic:$('chatIC').checked});$('chat').value='';}}
+let chatKey='';
+function renderChat(){
+  const others=state.players.filter(p=>p.id!==myId),key=others.map(p=>p.id+p.name).join('|'),sel=$('chatTo');
+  if(key!==chatKey){const cur=sel.value;sel.innerHTML='';sel.add(new Option('Everyone',''));others.forEach(p=>sel.add(new Option('Whisper to '+p.name+(p.role==='dm'?' (DM)':''),p.id)));sel.value=others.some(p=>p.id===cur)?cur:'';chatKey=key;}
+  const el=$('chatlog'),bottom=el.scrollTop+el.clientHeight>=el.scrollHeight-30;
+  el.innerHTML=(state.chat||[]).map(c=>`<div class="${c.to?'whisper':''} ${c.ic?'ic':''}">${c.ic?'\ud83c\udfad ':''}<b>${esc(c.name)}</b>${c.to?' \u2192 '+esc(c.from===myId?c.toName:'you')+' (whisper)':''}: ${esc(c.text)}</div>`).join('');
+  if(bottom)el.scrollTop=el.scrollHeight;
+}
 const SKILLS=[['Athletics','str'],['Acrobatics','dex'],['Sleight of Hand','dex'],['Stealth','dex'],['Arcana','int'],['History','int'],['Investigation','int'],['Nature','int'],['Religion','int'],['Animal Handling','wis'],['Insight','wis'],['Medicine','wis'],['Perception','wis'],['Survival','wis'],['Deception','cha'],['Intimidation','cha'],['Performance','cha'],['Persuasion','cha'],['Strength save','str'],['Dexterity save','dex'],['Constitution save','con'],['Wisdom save','wis']];
 ['skill','cskill'].forEach(id=>SKILLS.forEach((s,i)=>$(id).add(new Option(s[0]+' ('+s[1].toUpperCase()+')',i))));
 const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
@@ -215,7 +226,7 @@ function render(){
   $('sheetPanel').style.display=dm?'none':'block';
   $('secretL').style.display=dm?'inline':'none';$('initBtn').style.display=dm?'none':'inline';
   if(!seen)seen=new Set(state.log.map(l=>l.id));else{const fr=state.log.filter(l=>l.r&&!seen.has(l.id));if(fr.length)animate(fr[fr.length-1].r);state.log.forEach(l=>seen.add(l.id));}
-  renderCall();renderCombat();
+  renderCall();renderCombat();renderChat();
   const lg=$('log'),atBottom=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-30;
   lg.innerHTML=state.log.map(l=>`<div class="${l.kind}">${esc(l.text)}</div>`).join('');
   if(atBottom)lg.scrollTop=lg.scrollHeight;
