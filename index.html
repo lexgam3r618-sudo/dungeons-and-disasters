@@ -1,86 +1,122 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dungeons and Disasters</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
 :root{--bg:#1b1a2e;--panel:#2a2850;--accent:#f5b83d;--text:#f3f0ff}
-*{box-sizing:border-box}body{margin:0;font-family:Georgia,serif;background:var(--bg);color:var(--text);transition:.4s}
-h1,h2,h3{margin:.3em 0;color:var(--accent)}
-.wrap{max-width:1100px;margin:auto;padding:16px}
-.panel{background:var(--panel);border-radius:12px;padding:14px;margin-bottom:12px}
-input,select,textarea,button{font:inherit;padding:8px;border-radius:8px;border:1px solid #0004;margin:3px 0}
-input,select,textarea{background:#fff;color:#222;width:100%}
-button{background:var(--accent);color:#222;cursor:pointer;font-weight:bold;width:auto}
-.grid{display:grid;grid-template-columns:2fr 1fr;gap:12px}@media(max-width:800px){.grid{grid-template-columns:1fr}}
-#log{height:300px;overflow:auto;background:#0003;border-radius:8px;padding:8px}
-.roll{color:var(--accent)}.sys{opacity:.6;font-style:italic}
-.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.row input{width:auto;flex:1}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-.pc{border-left:4px solid var(--accent);padding-left:8px;margin:8px 0}
-.turn{background:#ffffff22;border-left-width:8px}.crit{color:#7dff7d}.fail{color:#ff6b6b}
-#dice{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#000a;z-index:9;pointer-events:none}
-#dnum{font-size:9rem;font-weight:bold;color:var(--accent);text-shadow:0 0 30px var(--accent)}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Nunito',system-ui,sans-serif;color:var(--text);background:radial-gradient(circle at 20% 0%,var(--panel),var(--bg) 65%) fixed;min-height:100vh;transition:background .5s}
+h1,h2,h3,.logo{font-family:'Cinzel',Georgia,serif;color:var(--accent);margin:.2em 0}
+h2{font-size:1.15rem}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;background:#0007;backdrop-filter:blur(6px);position:sticky;top:0;z-index:5}
+.logo{font-size:1.4rem;font-weight:700}
+.wrap{max-width:900px;margin:auto;padding:14px}
+.card{background:linear-gradient(160deg,#ffffff14,#00000026),var(--panel);border:1px solid #ffffff1f;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 6px 18px #0005}
+input,select,textarea{font:inherit;padding:10px;border-radius:10px;border:1px solid #0003;background:#fffffff2;color:#222;width:100%;margin:3px 0}
+button{font:inherit;font-weight:700;padding:9px 14px;border:0;border-radius:999px;background:var(--accent);color:#1a1a1a;cursor:pointer;margin:3px 2px;transition:transform .1s,filter .2s}
+button:hover{filter:brightness(1.1);transform:translateY(-1px)}
+button.big{width:100%;padding:12px;font-size:1.05rem}button.mini{padding:4px 10px;font-size:.8rem}
+button.ghost{background:#ffffff22;color:var(--text)}button.ghost.on{background:var(--accent);color:#1a1a1a}
+label.l{display:block;font-size:.85rem;opacity:.8;margin-top:6px}
+.lead{font-size:1.1rem;text-align:center;opacity:.9}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:640px){.two{grid-template-columns:1fr}}
+.hint{font-size:.9rem;opacity:.75;margin:0 0 8px}
+#tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 12px}#tabs button{white-space:nowrap}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.row>input,.row>select{flex:1;min-width:90px;width:auto}
+.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+#log,#chatlog{height:260px;overflow:auto;background:#0004;border-radius:12px;padding:10px;margin-bottom:8px}
+.roll{color:var(--accent)}.sys{opacity:.65;font-style:italic}.whisper{color:#d6b3ff}.ic{font-style:italic;color:#ffd9a0}
+.pc{background:#0003;border-left:5px solid var(--accent);border-radius:10px;padding:10px;margin:8px 0}
+.turn{background:#ffffff26}.crit{color:#7dff7d}.fail{color:#ff6b6b}
+.bar{height:8px;background:#0006;border-radius:6px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,#e0483f,#7dff7d)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.code{font-size:1.3rem;letter-spacing:.2em;font-weight:700;color:var(--accent);background:#0005;padding:2px 10px;border-radius:8px}
+#map svg{width:100%;height:auto;border-radius:14px;box-shadow:0 4px 14px #0007;display:block}
+.loc{cursor:pointer}.loc:hover circle{stroke:#ffd24d}
+.pulse{fill:none;stroke:#ffd24d;stroke-width:.9;transform-box:fill-box;transform-origin:center;animation:pl 1.6s ease-out infinite}
+@keyframes pl{from{transform:scale(.7);opacity:1}to{transform:scale(1.5);opacity:0}}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000d;color:#fff;padding:12px 20px;border-radius:999px;display:none;z-index:20;border:1px solid var(--accent)}
+#dice{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#000b;z-index:10;pointer-events:none}
+#dnum{font-family:'Cinzel',serif;font-size:9rem;font-weight:bold;color:var(--accent);text-shadow:0 0 30px var(--accent)}
 #dnum.spin{animation:sp .25s linear infinite}@keyframes sp{from{transform:rotate(0) scale(.9)}50%{transform:rotate(180deg) scale(1.1)}to{transform:rotate(360deg) scale(.9)}}
 #dnum.pop{animation:pop .4s ease-out}@keyframes pop{from{transform:scale(2.2)}to{transform:scale(1)}}
-#dlbl{font-size:1.4rem;text-align:center}
-#chatlog{height:220px;overflow:auto;background:#0003;border-radius:8px;padding:8px;margin-bottom:6px}.whisper{color:#d6b3ff}.ic{font-style:italic;color:#ffd9a0}
-.code{font-size:2em;letter-spacing:.2em;color:var(--accent)}
-</style></head><body><div class="wrap">
-<h1>🎲 Dungeons and Disasters</h1>
-<div id="lobby" class="panel">
- <input id="name" placeholder="Your name" maxlength="20">
- <div class="row"><button onclick="create()">Create room (I'm the DM)</button></div>
- <h3>or join friends</h3>
- <div class="row"><input id="code" placeholder="Room code" maxlength="5" style="text-transform:uppercase"><button onclick="join()">Join as player</button></div>
- <p style="opacity:.7;font-size:.9em">The DM's browser tab hosts the game. The DM must keep it open.</p>
- <p id="err" style="color:#ff8a8a"></p>
+#dlbl{font-size:1.3rem;text-align:center}
+details summary{cursor:pointer;font-weight:700}
+</style></head><body>
+<header><div class="logo">🎲 Dungeons and Disasters</div>
+<div id="hdr" style="display:none">Room <span class="code" id="rcode"></span> <button class="mini ghost" onclick="copyCode()">Copy</button> <span id="tname"></span></div></header>
+<div class="wrap">
+<div id="lobby">
+ <p class="lead">Play tabletop adventures with your friends, right in your browser.</p>
+ <div class="card"><label class="l">Step 1: Your name</label><input id="name" placeholder="Type your name" maxlength="20"></div>
+ <div class="two">
+  <div class="card"><h2>🧙 I am the Dungeon Master</h2><p class="hint">Start a new game. You get a room code to send to your friends.</p><button class="big" onclick="create()">Create room</button></div>
+  <div class="card"><h2>⚔️ I am a Player</h2><p class="hint">Your DM gave you a 5-character code? Type it here.</p><input id="code" placeholder="ROOM CODE" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.3em"><button class="big" onclick="join()">Join game</button></div>
+ </div>
+ <p id="err" style="color:#ff8a8a;text-align:center"></p>
+ <details class="card"><summary>How does this work?</summary>
+  <ol><li>The DM (the storyteller) creates a room and shares the code.</li><li>Up to 4 players join with the code.</li><li>The DM picks a theme, sets the scene and moves the party around the map.</li><li>Everyone rolls dice, chats and fights monsters together.</li></ol>
+  <p class="hint">The DM must keep this tab open during the game, because their browser runs the room.</p></details>
 </div>
 <div id="game" style="display:none">
- <div class="panel"><div class="row"><div>Room code: <span class="code" id="rcode"></span></div>
-  <div style="margin-left:auto"><label>Theme <select id="theme" onchange="setTheme()"></select></label></div></div>
-  <div id="themeinfo"></div></div>
- <div class="grid"><div>
-  <div class="panel"><h2>Current scene</h2><p id="scene"></p>
-   <div id="dmtools"><textarea id="sceneIn" rows="3" placeholder="Describe the scene..."></textarea>
-   <button onclick="send({type:'scene',text:sceneIn.value})">Set scene</button>
-   <button onclick="sceneIn.value=hook()">Random theme hook</button>
-   <div class="row"><select id="cskill"></select><input id="dc" type="number" value="12" style="width:70px;flex:none" title="DC"><button onclick="callRoll()">Call for roll</button><button onclick="send({type:'clearcall'})">Clear</button></div>
-   <div class="row"><input id="foeN" placeholder="Monster name"><input id="foeH" type="number" placeholder="HP" style="width:70px;flex:none"><button onclick="addFoe()">Add to combat</button></div></div></div>
-  <div id="callbar" class="panel" style="display:none"></div>
-  <div class="panel" id="combatP" style="display:none"><h2>Combat</h2><div id="combat"></div></div>
-  <div class="panel"><h2>Table log</h2><div id="log"></div>
-   <div class="row" style="margin-top:8px"><select id="cnt" style="width:60px"><option>1</option><option>2</option><option>3</option><option>4</option></select>
-   <select id="sides" style="width:90px"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option selected>20</option><option>100</option></select>
-   <input id="mod" type="number" value="0" style="width:70px;flex:none" title="modifier">
-   <select id="mode" style="width:130px" title="d20 single roll only"><option value="normal">Normal</option><option value="adv">Advantage</option><option value="dis">Disadvantage</option></select>
-   <label id="secretL" style="display:none"><input type="checkbox" id="secret" style="width:auto"> secret</label>
-   <button onclick="rollDice()">🎲 Roll</button></div>
-   <div class="row"><select id="skill"></select><button onclick="rollSkill()">Roll check</button><button id="initBtn" onclick="send({type:'init'})">Roll initiative</button></div></div>
- </div><div>
-  <div class="panel"><h2>Party</h2><div id="party"></div></div>
-  <div class="panel"><h2>💬 Chat</h2><div id="chatlog"></div>
-   <div class="row"><select id="chatTo" style="width:auto;flex:1"></select><label><input type="checkbox" id="chatIC" style="width:auto"> in character</label></div>
+ <nav id="tabs"><button class="ghost" data-t="map" onclick="showTab('map')">🗺️ Map</button><button class="ghost" data-t="play" onclick="showTab('play')">🎲 Play</button><button class="ghost" data-t="party" onclick="showTab('party')">🧙 Party</button><button class="ghost" data-t="chat" onclick="showTab('chat')">💬 Chat</button><button class="ghost" data-t="dm" id="dmTab" onclick="showTab('dm')">🛠️ DM tools</button></nav>
+ <section class="tab" id="t_map">
+  <div class="card"><h2>🗺️ World map</h2><p class="hint" id="maphint"></p><div id="map"></div></div>
+  <div class="card" id="locinfo"></div>
+ </section>
+ <section class="tab" id="t_play" style="display:none">
+  <div class="card"><h2>📜 Current scene</h2><p id="scene"></p></div>
+  <div id="callbar" class="card" style="display:none"></div>
+  <div class="card" id="combatP" style="display:none"><h2>⚔️ Combat</h2><div id="combat"></div></div>
+  <div class="card"><h2>🎲 Roll dice</h2><p class="hint">Tap a die to roll it. Set a bonus first if you have one.</p>
+   <div class="row"><div style="flex:1"><label class="l">How many</label><select id="cnt"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+   <div style="flex:1"><label class="l">Bonus</label><input id="mod" type="number" value="0"></div>
+   <div style="flex:2"><label class="l">d20 mode</label><select id="mode"><option value="normal">Normal</option><option value="adv">Advantage (better of 2)</option><option value="dis">Disadvantage (worse of 2)</option></select></div></div>
+   <div class="row" id="dieBtns"></div>
+   <label id="secretL" style="display:none"><input type="checkbox" id="secret" style="width:auto"> Secret roll (only the DM sees it)</label>
+   <h3>Skill check</h3><p class="hint">Rolls a d20 and adds your ability bonus for you.</p>
+   <div class="row"><select id="skill"></select><button onclick="rollSkill()">Roll check</button><button id="initBtn" class="ghost" onclick="send({type:'init'})">Roll initiative</button></div></div>
+  <div class="card"><h2>📖 Table log</h2><div id="log"></div></div>
+ </section>
+ <section class="tab" id="t_party" style="display:none">
+  <div class="card"><h2>👥 Party</h2><div id="party"></div></div>
+  <div class="card" id="sheetPanel"><h2>📝 My character</h2><p class="hint">Fill this in, then press Save.</p><div id="sheet"></div><button onclick="saveSheet()">Save character</button></div>
+ </section>
+ <section class="tab" id="t_chat" style="display:none">
+  <div class="card"><h2>💬 Chat</h2><p class="hint">Send to everyone, or whisper to one person.</p><div id="chatlog"></div>
+   <div class="row"><select id="chatTo"></select><label><input type="checkbox" id="chatIC" style="width:auto"> in character</label></div>
    <div class="row"><input id="chat" placeholder="Type a message..." onkeydown="if(event.key==='Enter')chatSend()"><button onclick="chatSend()">Send</button></div></div>
-  <div class="panel" id="sheetPanel"><h2>My character</h2><div id="sheet"></div><button onclick="saveSheet()">Save sheet</button></div>
- </div></div>
+ </section>
+ <section class="tab" id="t_dm" style="display:none">
+  <div class="card"><h2>🎨 Pick a theme</h2><p class="hint">This changes the colors, the map and the story ideas for everyone.</p><div class="tg" id="themeGrid"></div><p id="themeinfo" class="hint"></p></div>
+  <div class="card"><h2>📜 Set the scene</h2><textarea id="sceneIn" rows="3" placeholder="Describe what the players see..."></textarea>
+   <button onclick="send({type:'scene',text:sceneIn.value})">Show to players</button><button class="ghost" onclick="sceneIn.value=hook()">Give me an idea</button></div>
+  <div class="card"><h2>📣 Ask for a roll</h2><p class="hint">Every player gets a button. They roll and see if they beat your number (the DC).</p>
+   <div class="row"><select id="cskill"></select><input id="dc" type="number" value="12" style="max-width:90px" title="DC"><button onclick="callRoll()">Ask</button><button class="ghost" onclick="send({type:'clearcall'})">Clear</button></div></div>
+  <div class="card"><h2>👹 Add a monster</h2><div class="row"><input id="foeN" placeholder="Monster name"><input id="foeH" type="number" placeholder="HP" style="max-width:90px"><button onclick="addFoe()">Add to combat</button></div></div>
+ </section>
 </div></div>
+<div id="toast"></div>
 <div id="dice"><div id="dnum"></div><div id="dlbl"></div></div>
 <script>
+const P=[[12,48],[28,29],[46,47],[50,14],[72,30],[86,48],[87,13]];
+const LINKS=[[0,1],[0,2],[1,3],[2,4],[3,4],[4,5],[4,6],[3,6]];
+const T=(n,bg,panel,accent,classes,hooks,mbg,deco,locs)=>({n,bg,panel,accent,classes,hooks,map:{bg:mbg,deco,locs:locs.map(s=>s.split('|'))}});
 const THEMES={
-fantasy:{n:'⚔️ Medieval Fantasy',bg:'#1f1a2e',panel:'#2f2850',accent:'#f5b83d',classes:['Fighter','Wizard','Rogue','Cleric','Ranger','Paladin'],hooks:['A dragon has been seen circling the old keep.','The king\'s crown has vanished and the tavern is full of suspects.','A map in a dead adventurer\'s pocket points to a lost dwarven vault.']},
-spongebob:{n:'🧽 Bikini Bottom',bg:'#0b4f7a',panel:'#1478a8',accent:'#ffe43a',classes:['Fry Cook','Karate Squirrel','Jellyfish Hunter','Grumpy Cashier','Starfish Slacker','Plankton Schemer'],hooks:['The secret formula is missing and everyone blames Plankton.','A mysterious fog rolls in and the Flying Dutchman wants a favor.','The Krusty Krab is hosting a talent show with a very strange prize.']},
-adventure:{n:'🗡️ Land of Ooo',bg:'#2a6b3a',panel:'#3f8f55',accent:'#ffd24d',classes:['Hero Adventurer','Magic Dog','Vampire Rocker','Candy Knight','Ice Wizard','Wild Magic Kid'],hooks:['The Candy Kingdom has been turned into a giant sandwich.','A strange comet brings a mathematical monster to Ooo.','The Ice Kingdom is stealing all the music in the land.']},
-modern:{n:'🏙️ Modern Day',bg:'#222831',panel:'#393e46',accent:'#00adb5',classes:['Detective','Hacker','Street Medic','Journalist','Ex-Soldier','Rich Eccentric'],hooks:['A blackout hits the city and something is moving in the subway.','A stranger leaves a locked briefcase and a phone number.','Your small town\'s annual festival hides a decades-old secret.']},
-cyberpunk:{n:'🌆 Cyberpunk',bg:'#12001f',panel:'#2b0a4a',accent:'#ff2bd6',classes:['Netrunner','Street Samurai','Fixer','Techie','Corp Defector','Cyborg Medic'],hooks:['A corp AI has gone rogue and is hiring mercenaries.','A heist on a skyscraper vault goes sideways.','Your implants started receiving a message from a dead friend.']},
-pirates:{n:'🏴‍☠️ Pirate Seas',bg:'#0d2b3e',panel:'#16465f',accent:'#e8c07d',classes:['Captain','Quartermaster','Cannoneer','Sea Witch','Navigator','Stowaway'],hooks:['A ghost ship appears with your captain\'s name on its hull.','A kraken guards a treasure island.','The Navy offers a pardon for one impossible job.']},
-western:{n:'🤠 Wild West',bg:'#3b2415',panel:'#5c3a22',accent:'#e9a14a',classes:['Gunslinger','Sheriff','Outlaw','Preacher','Prospector','Medicine Man'],hooks:['A train carrying gold vanishes from the tracks.','A ghost town comes alive every full moon.','A duel at high noon has a supernatural twist.']},
-zombie:{n:'🧟 Apocalypse',bg:'#1a1f18',panel:'#2d3a29',accent:'#9be564',classes:['Scavenger','Medic','Mechanic','Scout','Survivor Leader','Ex-Chef'],hooks:['A radio signal promises a safe zone 100 miles away.','Supplies are low and a locked bunker lies ahead.','A stranger in your group has been bitten and hides it.']},
-space:{n:'🚀 Space Opera',bg:'#05061a',panel:'#16194a',accent:'#6ec8ff',classes:['Pilot','Engineer','Psychic','Bounty Hunter','Android','Diplomat'],hooks:['Your ship picks up a distress call from a long-lost fleet.','A trade deal at a space station is a trap.','An ancient alien artifact starts whispering.']},
-superhero:{n:'🦸 Superheroes',bg:'#1a1a40',panel:'#2d2d7a',accent:'#ff4d4d',classes:['Speedster','Brawler','Mastermind','Mystic','Gadgeteer','Shapeshifter'],hooks:['A villain gives the city 24 hours to unmask a hero.','A meteor gives powers to ordinary people, including a rival.','Your team is framed for a bank robbery.']}
+fantasy:T('⚔️ Medieval Fantasy','#1f1a2e','#2f2850','#f5b83d',['Fighter','Wizard','Rogue','Cleric','Ranger','Paladin'],["A dragon has been seen circling the old keep.","The king's crown has vanished and the tavern is full of suspects.","A map in a dead adventurer's pocket points to a lost dwarven vault."],['#2d4a2b','#6b8a3f'],'🌲⛰️🌿',['🏘️|Oakhaven Village|A quiet village with worried farmers.','🍺|Rusty Tankard Tavern|Rumors and ale flow freely here.','🌲|Whispering Forest|The trees seem to listen.','🏰|Ruined Keep|Crumbling walls hide old secrets.','⛰️|Dragon Peak|A mountain wrapped in smoke.','🕳️|Goblin Caves|Dark tunnels full of snarling.','🗿|Sunken Temple|An ancient shrine half under water.']),
+spongebob:T('🧽 Bikini Bottom','#0b4f7a','#1478a8','#ffe43a',['Fry Cook','Karate Squirrel','Jellyfish Hunter','Grumpy Cashier','Starfish Slacker','Plankton Schemer'],["The secret formula is missing and everyone blames Plankton.","A mysterious fog rolls in and the Flying Dutchman wants a favor.","The Krusty Krab is hosting a talent show with a very strange prize."],['#0a6aa1','#46c6dc'],'🫧🐚🐠',['🍍|Pineapple House|A cozy home under the sea.','🍔|Krusty Krab|The busiest restaurant in town.','🪣|Chum Bucket|A gloomy place full of schemes.','🪼|Jellyfish Fields|Buzzing fields of jellyfish.','🏖️|Goo Lagoon|Sunny beach with surprises.','🕳️|Rock Bottom|A dark and strange trench.','👻|Dutchman Graveyard|Spooky ghost ship wrecks.']),
+adventure:T('🗡️ Land of Ooo','#2a6b3a','#3f8f55','#ffd24d',['Hero Adventurer','Magic Dog','Vampire Rocker','Candy Knight','Ice Wizard','Wild Magic Kid'],["The Candy Kingdom has been turned into a giant sandwich.","A strange comet brings a mathematical monster to Ooo.","The Ice Kingdom is stealing all the music in the land."],['#7ccf80','#f6a9d2'],'🌸🍬🌈',['🌳|Tree Fort|A homey fort in a giant tree.','🍭|Candy Kingdom|Sweet and a bit panicky.','❄️|Ice Kingdom|Frozen halls and a grumpy king.','🔥|Fire Kingdom|Hot tempers and hotter lava.','💜|Lumpy Space|Lumpy things happen here.','😈|Nightosphere|A spooky, loud underworld.','🎸|Marceline Cave|Music echoes off the walls.']),
+modern:T('🏙️ Modern Day','#222831','#393e46','#00adb5',['Detective','Hacker','Street Medic','Journalist','Ex-Soldier','Rich Eccentric'],["A blackout hits the city and something is moving in the subway.","A stranger leaves a locked briefcase and a phone number.","Your small town's annual festival hides a decades-old secret."],['#2b303a','#566176'],'🏢🌃🚗',['🏙️|Downtown Plaza|Busy streets and watching eyes.','🚓|Police Station|Files, coffee and locked rooms.','🚇|Old Subway Station|Flickering lights below the city.','🏥|City Hospital|Quiet halls, urgent whispers.','🎶|Night Club|Loud music, quiet deals.','🏭|Abandoned Warehouse|Something was hidden here.','🌳|Central Park|A calm place to meet.']),
+cyberpunk:T('🌆 Cyberpunk','#12001f','#2b0a4a','#ff2bd6',['Netrunner','Street Samurai','Fixer','Techie','Corp Defector','Cyborg Medic'],["A corp AI has gone rogue and is hiring mercenaries.","A heist on a skyscraper vault goes sideways.","Your implants started receiving a message from a dead friend."],['#12001f','#4a0f6e'],'🌐💾🔷',['🏮|Neon Market|Black-market gear glows in the rain.','🏢|Corp Tower|Glass, guards and secrets.','💉|Back-Alley Clinic|No questions asked.','💻|The Net Cafe|Jack in and disappear.','🚢|Docks|Crates that never get opened.','🥊|Underground Fight Club|Bets, blood and bright lights.','🌃|Rooftop Safehouse|A quiet view of the city.']),
+pirates:T('🏴‍☠️ Pirate Seas','#0d2b3e','#16465f','#e8c07d',['Captain','Quartermaster','Cannoneer','Sea Witch','Navigator','Stowaway'],["A ghost ship appears with your captain's name on its hull.","A kraken guards a treasure island.","The Navy offers a pardon for one impossible job."],['#0d4a73','#35aed0'],'🌊⛵🦜',['⚓|Port Haven|A rowdy harbor town.','💀|Skull Island|Nobody comes back from here.','🐙|Kraken Reef|Tentacles in the shallows.','🏴‍☠️|Smuggler Cove|Hidden docks and shady deals.','💰|Treasure Isle|X marks a very big spot.','⛈️|Storm Passage|Waves as tall as houses.','🏰|Navy Fort|Cannons point at the sea.']),
+western:T('🤠 Wild West','#3b2415','#5c3a22','#e9a14a',['Gunslinger','Sheriff','Outlaw','Preacher','Prospector','Medicine Man'],["A train carrying gold vanishes from the tracks.","A ghost town comes alive every full moon.","A duel at high noon has a supernatural twist."],['#c28a4a','#ecc98a'],'🌵🐎🌾',['🤠|Dusty Town|One street, many secrets.','🍻|The Saloon|Cards, songs and fights.','⭐|Sheriff Office|Wanted posters cover the walls.','⛏️|Gold Mine|Dark shafts and big dreams.','🚂|Train Station|The 5 o'+"'"+'clock is late.','👻|Ghost Town|Doors creak with no wind.','🏜️|Canyon Hideout|The outlaws are camping here.']),
+zombie:T('🧟 Apocalypse','#1a1f18','#2d3a29','#9be564',['Scavenger','Medic','Mechanic','Scout','Survivor Leader','Ex-Chef'],["A radio signal promises a safe zone 100 miles away.","Supplies are low and a locked bunker lies ahead.","A stranger in your group has been bitten and hides it."],['#2a2f26','#55663f'],'🍂🧟🦴',['⛺|Safe Camp|Walls, fires and tired faces.','🛒|Supermarket|Shelves picked clean, almost.','🏥|Hospital|Medicine and moaning in the dark.','⛽|Gas Station|Fuel, if you can reach it.','🪖|Military Bunker|Sealed tight for a reason.','🏚️|Overrun City|Do not make noise here.','📡|Radio Tower|Someone is broadcasting.']),
+space:T('🚀 Space Opera','#05061a','#16194a','#6ec8ff',['Pilot','Engineer','Psychic','Bounty Hunter','Android','Diplomat'],["Your ship picks up a distress call from a long-lost fleet.","A trade deal at a space station is a trap.","An ancient alien artifact starts whispering."],['#05061a','#252a7a'],'✨⭐🌟',['🛰️|Starport Station|Ships, traders and gossip.','🪐|Red Planet|Dust storms and old mines.','☄️|Asteroid Belt|Rocks flying everywhere.','👽|Alien Ruins|Glowing symbols on the walls.','🕳️|Black Hole Lab|Science that bends time.','🌌|Nebula Market|Strange goods in colorful clouds.','🚀|Derelict Ship|Lights on, nobody home.']),
+superhero:T('🦸 Superheroes','#1a1a40','#2d2d7a','#ff4d4d',['Speedster','Brawler','Mastermind','Mystic','Gadgeteer','Shapeshifter'],["A villain gives the city 24 hours to unmask a hero.","A meteor gives powers to ordinary people, including a rival.","Your team is framed for a bank robbery."],['#1d2b6b','#d4453d'],'💥⚡🌟',['🦸|Hero HQ|Your secret base.','🏦|First City Bank|A heist is underway.','⚗️|Research Lab|Experiments gone wrong.','🌆|City Rooftops|The best view for patrols.','🦹|Villain Lair|Traps in every hallway.','🏟️|Stadium|Thousands of people in danger.','🌉|Harbor Bridge|A showdown over the water.'])
 };
 let myId,state=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-Object.entries(THEMES).forEach(([k,t])=>$('theme').add(new Option(t.n,k)));
 let peer,conn,isHost=false,room=null,hostMe=null;
 const STATS=['str','dex','con','int','wis','cha'];
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -88,7 +124,7 @@ const mod=v=>Math.floor(((parseInt(v)||10)-10)/2);
 const d=n=>1+Math.floor(Math.random()*n);
 const makeCode=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join('');};
 function glog(text,kind='sys',extra={}){room.log.push({id:uid(),text,kind,t:Date.now(),...extra});if(room.log.length>200)room.log.shift();}
-function viewFor(p){return {code:room.code,theme:room.theme,scene:room.scene,call:room.call,combat:room.combat,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,sheet:x.sheet}))};}
+function viewFor(p){return {code:room.code,theme:room.theme,loc:room.loc,scene:room.scene,call:room.call,combat:room.combat,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,sheet:x.sheet}))};}
 function pushAll(){room.players.forEach(p=>{const v=viewFor(p);if(p.conn){if(p.conn.open)p.conn.send({type:'state',state:v});}else{state=JSON.parse(JSON.stringify(v));render();}});}
 function sortCombat(c){const cur=c.list[c.turn];c.list.sort((a,b)=>b.init-a.init);c.turn=Math.max(0,c.list.indexOf(cur));}
 function hostHandle(me,m){
@@ -115,7 +151,8 @@ function hostHandle(me,m){
     glog(txt,'roll',{r,dmOnly:secret});
   }
   else if(m.type==='scene'&&dm){room.scene=String(m.text||'').slice(0,2000);glog('The DM sets a new scene.');}
-  else if(m.type==='theme'&&dm){room.theme=THEMES[m.theme]?m.theme:'fantasy';glog('Theme changed to '+room.theme+'.');}
+  else if(m.type==='theme'&&dm){room.theme=THEMES[m.theme]?m.theme:'fantasy';room.loc=0;glog('Theme changed to '+THEMES[room.theme].n+'. The party starts at '+THEMES[room.theme].map.locs[0][1]+'.');}
+  else if(m.type==='move'&&dm){const L=THEMES[room.theme].map.locs,i=parseInt(m.loc);if(i>=0&&i<L.length&&i!==room.loc){room.loc=i;glog('The party travels to '+L[i][1]+'.');}}
   else if(m.type==='sheet'&&!dm&&m.sheet){me.sheet={cls:String(m.sheet.cls||'').slice(0,30),notes:String(m.sheet.notes||'').slice(0,1000)};
     ['hp','maxhp','ac','str','dex','con','int','wis','cha'].forEach(k=>me.sheet[k]=parseInt(m.sheet[k])||0);}
   else if(m.type==='hp'&&dm){const p=room.players.find(x=>x.id===m.id);if(p&&p.sheet){p.sheet.hp=Math.max(0,Math.min(p.sheet.maxhp,parseInt(m.hp)||0));glog(`${p.name}'s HP is now ${p.sheet.hp}/${p.sheet.maxhp}.`);}}
@@ -138,22 +175,22 @@ function hostHandle(me,m){
   else if(m.type==='endcombat'&&dm){room.combat=null;glog('Combat ended.');}
   pushAll();
 }
-function showGame(){$('lobby').style.display='none';$('game').style.display='block';}
+function showGame(){$('lobby').style.display='none';$('game').style.display='block';$('hdr').style.display='block';showTab('map');}
 function create(){
-  const name=$('name').value.trim().slice(0,20);if(!name){$('err').textContent='Enter a name';return;}
+  const name=$('name').value.trim().slice(0,20);if(!name){$('err').textContent='Please type your name first.';return;}
   if(peer)peer.destroy();
   const code=makeCode();peer=new Peer('dd-'+code);
-  peer.on('error',e=>{if(e.type==='unavailable-id')create();else $('err').textContent='Connection error: '+e.type;});
+  peer.on('error',e=>{if(e.type==='unavailable-id')create();else $('err').textContent='Connection problem: '+e.type;});
   peer.on('open',()=>{
-    isHost=true;room={code,theme:'fantasy',scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null};
+    isHost=true;room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null};
     hostMe={id:uid(),name,role:'dm',sheet:null,conn:null};room.players.push(hostMe);myId=hostMe.id;
     glog(name+' created the room as DM.');showGame();pushAll();});
   peer.on('connection',c=>{
     c.on('data',m=>{
       if(m.type==='join'&&!c.__p){
         const nm=String(m.name||'').trim().slice(0,20);
-        if(!nm){c.send({type:'error',message:'Enter a name'});return;}
-        if(room.players.filter(p=>p.role==='player').length>=4){c.send({type:'error',message:'Room full (4 players max)'});return;}
+        if(!nm){c.send({type:'error',message:'Please type your name first.'});return;}
+        if(room.players.filter(p=>p.role==='player').length>=4){c.send({type:'error',message:'This room is full (4 players max).'});return;}
         const p={id:uid(),name:nm,role:'player',sheet:{cls:'',hp:10,maxhp:10,ac:10,str:10,dex:10,con:10,int:10,wis:10,cha:10,notes:''},conn:c};
         c.__p=p;room.players.push(p);glog(nm+' joined.');c.send({type:'joined',id:p.id});pushAll();
       }else if(c.__p){try{hostHandle(c.__p,m);}catch(e){console.error(e);}}
@@ -164,11 +201,11 @@ function create(){
 }
 function join(){
   const name=$('name').value.trim().slice(0,20),code=$('code').value.trim().toUpperCase();
-  if(!name){$('err').textContent='Enter a name';return;}
-  if(code.length!==5){$('err').textContent='Enter the 5-character room code';return;}
+  if(!name){$('err').textContent='Please type your name first.';return;}
+  if(code.length!==5){$('err').textContent='Type the 5-character room code from your DM.';return;}
   if(peer)peer.destroy();
   peer=new Peer();
-  peer.on('error',e=>{$('err').textContent=e.type==='peer-unavailable'?'Room not found (is the DM online?)':'Connection error: '+e.type;});
+  peer.on('error',e=>{$('err').textContent=e.type==='peer-unavailable'?'Room not found. Check the code and make sure the DM is online.':'Connection problem: '+e.type;});
   peer.on('open',()=>{
     conn=peer.connect('dd-'+code,{reliable:true});
     conn.on('open',()=>conn.send({type:'join',name}));
@@ -182,64 +219,88 @@ function join(){
 const send=o=>{if(isHost)hostHandle(hostMe,o);else if(conn&&conn.open)conn.send(o);};
 const me=()=>state.players.find(p=>p.id===myId);
 const hook=()=>{const h=THEMES[state.theme].hooks;return h[Math.floor(Math.random()*h.length)];};
-function setTheme(){send({type:'theme',theme:$('theme').value});}
+function copyCode(){if(navigator.clipboard)navigator.clipboard.writeText(state.code);toast('Room code copied');}
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',2800);}
+function showTab(t){document.querySelectorAll('.tab').forEach(e=>e.style.display=e.id==='t_'+t?'block':'none');document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));}
 function chatSend(){const v=$('chat').value.trim();if(v){send({type:'chat',text:v,to:$('chatTo').value||null,ic:$('chatIC').checked});$('chat').value='';}}
 let chatKey='';
 function renderChat(){
   const others=state.players.filter(p=>p.id!==myId),key=others.map(p=>p.id+p.name).join('|'),sel=$('chatTo');
-  if(key!==chatKey){const cur=sel.value;sel.innerHTML='';sel.add(new Option('Everyone',''));others.forEach(p=>sel.add(new Option('Whisper to '+p.name+(p.role==='dm'?' (DM)':''),p.id)));sel.value=others.some(p=>p.id===cur)?cur:'';chatKey=key;}
+  if(key!==chatKey){const cur=sel.value;sel.innerHTML='';sel.add(new Option('Send to everyone',''));others.forEach(p=>sel.add(new Option('Whisper to '+p.name+(p.role==='dm'?' (DM)':''),p.id)));sel.value=others.some(p=>p.id===cur)?cur:'';chatKey=key;}
   const el=$('chatlog'),bottom=el.scrollTop+el.clientHeight>=el.scrollHeight-30;
-  el.innerHTML=(state.chat||[]).map(c=>`<div class="${c.to?'whisper':''} ${c.ic?'ic':''}">${c.ic?'\ud83c\udfad ':''}<b>${esc(c.name)}</b>${c.to?' \u2192 '+esc(c.from===myId?c.toName:'you')+' (whisper)':''}: ${esc(c.text)}</div>`).join('');
+  el.innerHTML=(state.chat||[]).map(c=>`<div class="${c.to?'whisper':''} ${c.ic?'ic':''}">${c.ic?'🎭 ':''}<b>${esc(c.name)}</b>${c.to?' → '+esc(c.from===myId?c.toName:'you')+' (whisper)':''}: ${esc(c.text)}</div>`).join('');
   if(bottom)el.scrollTop=el.scrollHeight;
 }
 const SKILLS=[['Athletics','str'],['Acrobatics','dex'],['Sleight of Hand','dex'],['Stealth','dex'],['Arcana','int'],['History','int'],['Investigation','int'],['Nature','int'],['Religion','int'],['Animal Handling','wis'],['Insight','wis'],['Medicine','wis'],['Perception','wis'],['Survival','wis'],['Deception','cha'],['Intimidation','cha'],['Performance','cha'],['Persuasion','cha'],['Strength save','str'],['Dexterity save','dex'],['Constitution save','con'],['Wisdom save','wis']];
 ['skill','cskill'].forEach(id=>SKILLS.forEach((s,i)=>$(id).add(new Option(s[0]+' ('+s[1].toUpperCase()+')',i))));
+$('dieBtns').innerHTML=[4,6,8,10,12,20,100].map(n=>`<button onclick="rollDie(${n})">d${n}</button>`).join('');
+$('themeGrid').innerHTML=Object.entries(THEMES).map(([k,t])=>`<button class="ghost" id="th_${k}" onclick="send({type:'theme',theme:'${k}'})">${t.n}</button>`).join('');
 const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
-function rollDice(){send({type:'roll',count:+$('cnt').value,sides:+$('sides').value,mod:+$('mod').value,mode:$('mode').value,secret:$('secret').checked});}
+function rollDie(n){send({type:'roll',count:+$('cnt').value,sides:n,mod:+$('mod').value,mode:$('mode').value,secret:$('secret').checked});}
 function rollSkill(){const s=SKILLS[$('skill').value];send({type:'roll',stat:s[1],label:s[0],mode:$('mode').value,secret:$('secret').checked});}
-function callRoll(){const s=SKILLS[$('cskill').value];send({type:'call',label:s[0],stat:s[1],dc:+$('dc').value});}
+function callRoll(){const s=SKILLS[$('cskill').value];send({type:'call',label:s[0],stat:s[1],dc:+$('dc').value});toast('Roll requested');}
 function answerCall(){const c=state.call;send({type:'roll',stat:c.stat,label:c.label,mode:$('mode').value,answerCall:true});}
 function addFoe(){send({type:'addfoe',name:$('foeN').value,hp:+$('foeH').value});$('foeN').value='';}
 let seen=null,dtimer=null;
 function animate(r){
   const o=$('dice'),n=$('dnum'),l=$('dlbl');clearInterval(dtimer);
-  o.style.display='flex';n.className='spin';n.style.color='';l.textContent=r.who+' rolls '+(r.label||r.n+'d'+r.sides)+'...';
+  o.style.display='flex';n.className='spin';l.textContent=r.who+' rolls '+(r.label||r.n+'d'+r.sides)+'...';
   dtimer=setInterval(()=>n.textContent=1+Math.floor(Math.random()*r.sides),70);
-  setTimeout(()=>{clearInterval(dtimer);n.className='pop';n.textContent=r.total;n.className='pop '+r.crit;
+  setTimeout(()=>{clearInterval(dtimer);n.textContent=r.total;n.className='pop '+r.crit;
     l.innerHTML=esc(r.who)+(r.label?' - '+esc(r.label):'')+'<br>['+r.rolls.join(', ')+']'+(r.bonus?(r.bonus>0?' +':' ')+r.bonus:'')+(r.mode!=='normal'?' ('+(r.mode==='adv'?'advantage':'disadvantage')+')':'')+(r.crit==='crit'?'<br>NATURAL 20!':r.crit==='fail'?'<br>Natural 1...':'')+(r.dc!==null?'<br>DC '+r.dc+': '+(r.pass?'SUCCESS':'FAIL'):'');},900);
   setTimeout(()=>{o.style.display='none';},3000);
 }
 function renderCall(){const c=state.call,dm=me().role==='dm',el=$('callbar');if(!c){el.style.display='none';return;}el.style.display='block';
   const done=c.done.map(id=>(state.players.find(p=>p.id===id)||{}).name).filter(Boolean);
-  el.innerHTML=`<h3>📣 DM calls for ${esc(c.label)} (${c.stat.toUpperCase()}), DC ${c.dc}</h3>`+(dm?`Rolled: ${esc(done.join(', ')||'nobody yet')}`:(c.done.includes(myId)?'You rolled.':`<button onclick="answerCall()">Roll it</button>`));}
+  el.innerHTML=`<h2>📣 The DM asks for ${esc(c.label)}</h2><p>Beat <b>${c.dc}</b> to succeed (${c.stat.toUpperCase()} check).</p>`+(dm?`Rolled so far: ${esc(done.join(', ')||'nobody yet')}`:(c.done.includes(myId)?'You already rolled.':`<button class="big" onclick="answerCall()">🎲 Roll it</button>`));}
 function renderCombat(){const c=state.combat,dm=me().role==='dm';$('combatP').style.display=c?'block':'none';if(!c)return;
-  $('combat').innerHTML=`<b>Round ${c.round}</b>`+c.list.map((x,i)=>`<div class="pc ${i===c.turn?'turn':''}">${i===c.turn?'▶ ':''}<b>${esc(x.name)}</b> (init ${x.init})${x.foe?` HP ${x.hp}/${x.maxhp}`:''}`+(dm?(x.foe?[-5,-1,1,5].map(d=>` <button onclick="send({type:'foehp',id:'${x.id}',delta:${d}})">${d>0?'+':''}${d}</button>`).join(''):'')+` <button onclick="send({type:'remove',id:'${x.id}'})">✕</button>`:'')+`</div>`).join('')+(dm?`<button onclick="send({type:'next'})">Next turn</button> <button onclick="send({type:'endcombat'})">End combat</button>`:'');}
-function saveSheet(){const s={};['cls','hp','maxhp','ac','str','dex','con','int','wis','cha','notes'].forEach(k=>s[k]=$('f_'+k).value);send({type:'sheet',sheet:s});}
-let sheetBuilt=false;
+  $('combat').innerHTML=`<b>Round ${c.round}</b>`+c.list.map((x,i)=>`<div class="pc ${i===c.turn?'turn':''}">${i===c.turn?'▶ ':''}<b>${esc(x.name)}</b> (init ${x.init})${x.foe?` HP ${x.hp}/${x.maxhp}`:''}`+(dm?(x.foe?[-5,-1,1,5].map(d=>` <button class="mini" onclick="send({type:'foehp',id:'${x.id}',delta:${d}})">${d>0?'+':''}${d}</button>`).join(''):'')+` <button class="mini ghost" onclick="send({type:'remove',id:'${x.id}'})">✕</button>`:'')+`</div>`).join('')+(dm?`<button onclick="send({type:'next'})">Next turn</button><button class="ghost" onclick="send({type:'endcombat'})">End combat</button>`:'');}
+function saveSheet(){const s={};['cls','hp','maxhp','ac','str','dex','con','int','wis','cha','notes'].forEach(k=>s[k]=$('f_'+k).value);send({type:'sheet',sheet:s});toast('Character saved');}
+let selLoc=null;
+function pickLoc(i){selLoc=i;if(me().role==='dm'&&i!==state.loc)send({type:'move',loc:i});else renderMap();}
+function renderMap(){
+  const t=THEMES[state.theme],M=t.map,dm=me().role==='dm',L=M.locs,cur=state.loc;
+  let s=`<svg viewBox="0 0 100 62"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${M.bg[0]}"/><stop offset="1" stop-color="${M.bg[1]}"/></linearGradient></defs><rect width="100" height="62" fill="url(#mg)"/>`;
+  const ds=[...M.deco];let seed=state.theme.length*7+3;
+  for(let k=0;k<30;k++){seed=(seed*9301+49297)%233280;const x=seed/233280*96+2;seed=(seed*9301+49297)%233280;const y=seed/233280*56+4;s+=`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${3+(k%4)}" opacity=".25">${ds[k%ds.length]}</text>`;}
+  LINKS.forEach(([a,b])=>{s+=`<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="#fff" stroke-opacity=".6" stroke-width=".8" stroke-dasharray="2 1.6" stroke-linecap="round"/>`;});
+  L.forEach((l,i)=>{const [x,y]=P[i],here=i===cur;
+    s+=`<g class="loc" onclick="pickLoc(${i})">${here?`<circle class="pulse" cx="${x}" cy="${y}" r="6.5"/>`:''}<circle cx="${x}" cy="${y}" r="4.6" fill="${here?'#000d':'#0008'}" stroke="${here?'#ffd24d':(i===selLoc?'#fff':'#ffffffaa')}" stroke-width="${here?1.1:.6}"/><text x="${x}" y="${y+1.9}" font-size="5" text-anchor="middle">${l[0]}</text><text x="${x}" y="${y+9}" font-size="2.7" text-anchor="middle" fill="#fff" stroke="#000" stroke-width=".7" paint-order="stroke" font-weight="700">${esc(l[1])}</text></g>`;});
+  const [px,py]=P[cur];s+=`<text x="${px}" y="${py-7.5}" font-size="4.2" text-anchor="middle">👥</text></svg>`;
+  $('map').innerHTML=s;
+  $('maphint').textContent=dm?'You are the DM: tap any place to move the party there.':'The glowing place is where your party is. Tap a place to read about it.';
+  const sel=selLoc!==null&&selLoc!==cur?L[selLoc]:null;
+  $('locinfo').innerHTML=`<h2>📍 The party is at: ${L[cur][0]} ${esc(L[cur][1])}</h2><p>${esc(L[cur][2])}</p>`+(sel?`<hr style="opacity:.2"><b>${sel[0]} ${esc(sel[1])}</b><br>${esc(sel[2])}`:'');
+}
+let sheetBuilt=false,lastKey=null,lastTheme=null;
 function render(){
   const t=THEMES[state.theme],r=document.documentElement.style;
   r.setProperty('--bg',t.bg);r.setProperty('--panel',t.panel);r.setProperty('--accent',t.accent);
   const dm=me().role==='dm';
-  $('rcode').textContent=state.code;$('theme').value=state.theme;$('theme').disabled=!dm;
-  $('themeinfo').innerHTML='Suggested classes: '+t.classes.map(esc).join(', ');
-  $('scene').textContent=state.scene;$('dmtools').style.display=dm?'block':'none';
+  $('rcode').textContent=state.code;$('tname').textContent=t.n;
+  $('scene').textContent=state.scene;$('dmTab').style.display=dm?'inline-block':'none';
   $('sheetPanel').style.display=dm?'none':'block';
-  $('secretL').style.display=dm?'inline':'none';$('initBtn').style.display=dm?'none':'inline';
+  $('secretL').style.display=dm?'block':'none';$('initBtn').style.display=dm?'none':'inline-block';
+  $('themeinfo').textContent='Suggested classes: '+t.classes.join(', ');
+  Object.keys(THEMES).forEach(k=>$('th_'+k)&&$('th_'+k).classList.toggle('on',k===state.theme));
+  const key=state.theme+':'+state.loc;
+  if(lastKey&&key!==lastKey&&state.theme===lastTheme)toast('📍 The party arrives at '+t.map.locs[state.loc][1]);
+  lastKey=key;lastTheme=state.theme;
   if(!seen)seen=new Set(state.log.map(l=>l.id));else{const fr=state.log.filter(l=>l.r&&!seen.has(l.id));if(fr.length)animate(fr[fr.length-1].r);state.log.forEach(l=>seen.add(l.id));}
-  renderCall();renderCombat();renderChat();
+  renderMap();renderCall();renderCombat();renderChat();
   const lg=$('log'),atBottom=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-30;
   lg.innerHTML=state.log.map(l=>`<div class="${l.kind}">${esc(l.text)}</div>`).join('');
   if(atBottom)lg.scrollTop=lg.scrollHeight;
   $('party').innerHTML=state.players.map(p=>{
     if(p.role==='dm')return `<div class="pc"><b>${esc(p.name)}</b> 👑 Dungeon Master</div>`;
-    const s=p.sheet;
-    return `<div class="pc"><b>${esc(p.name)}</b> — ${esc(s.cls||'no class')}<br>HP ${s.hp}/${s.maxhp} · AC ${s.ac}<br>${['str','dex','con','int','wis','cha'].map(k=>k.toUpperCase()+' '+s[k]+' ('+fm(s[k])+')').join(' ')}`+
-    (dm?`<br>`+[-5,-1,1,5].map(d=>`<button onclick="send({type:'hp',id:'${p.id}',hp:${s.hp+d}})">${d>0?'+':''}${d}</button>`).join(' '):'')+`</div>`;}).join('');
+    const s=p.sheet,pct=s.maxhp?Math.max(0,Math.min(100,s.hp/s.maxhp*100)):0;
+    return `<div class="pc"><b>${esc(p.name)}</b> - ${esc(s.cls||'no class yet')}<div class="bar"><i style="width:${pct}%"></i></div>HP ${s.hp}/${s.maxhp} · Armor ${s.ac}<br><small>${['str','dex','con','int','wis','cha'].map(k=>k.toUpperCase()+' '+s[k]+' ('+fm(s[k])+')').join(' · ')}</small>`+
+    (dm?`<br>`+[-5,-1,1,5].map(d=>`<button class="mini" onclick="send({type:'hp',id:'${p.id}',hp:${s.hp+d}})">${d>0?'+':''}${d} HP</button>`).join(' '):'')+`</div>`;}).join('');
   if(!dm&&!sheetBuilt){
-    const s=me().sheet;
-    $('sheet').innerHTML=`<input id="f_cls" list="cl" placeholder="Class / role" value="${esc(s.cls)}"><datalist id="cl" ></datalist>
-    <div class="stats">`+['hp','maxhp','ac','str','dex','con','int','wis','cha'].map(k=>`<label>${k.toUpperCase()}<input type="number" id="f_${k}" value="${s[k]}"></label>`).join('')+`</div>
-    <textarea id="f_notes" rows="3" placeholder="Notes, inventory...">${esc(s.notes)}</textarea>`;
+    const s=me().sheet,nm={hp:'Health',maxhp:'Max health',ac:'Armor',str:'Strength',dex:'Dexterity',con:'Constitution',int:'Intelligence',wis:'Wisdom',cha:'Charisma'};
+    $('sheet').innerHTML=`<label class="l">Class or role</label><input id="f_cls" list="cl" placeholder="Pick or type one" value="${esc(s.cls)}"><datalist id="cl"></datalist>
+    <div class="stats">`+Object.keys(nm).map(k=>`<div><label class="l">${nm[k]}</label><input type="number" id="f_${k}" value="${s[k]}"></div>`).join('')+`</div>
+    <label class="l">Notes and inventory</label><textarea id="f_notes" rows="3">${esc(s.notes)}</textarea>`;
     sheetBuilt=true;
   }
   if(!dm&&sheetBuilt){const s=me().sheet,f=$('f_hp');if(f&&document.activeElement!==f)f.value=s.hp;}
