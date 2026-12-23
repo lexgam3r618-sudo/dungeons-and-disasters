@@ -1,7 +1,8 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer}=require('ws');
 const THEMES=require('./themes.js');
-const FILES={'/':'index.html','/index.html':'index.html','/themes.js':'themes.js'};
+const FILES={'/':'index.html','/index.html':'index.html','/themes.js':'themes.js','/test':'test.html'};
+process.on('uncaughtException',e=>console.error('Uncaught:',e));
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8'};
 const server=http.createServer((req,res)=>{
   const f=FILES[req.url.split('?')[0]];
@@ -70,7 +71,10 @@ function handle(room,me,m){
   pushAll(room);
 }
 const fail=(ws,message)=>ws.send(JSON.stringify({type:'error',message}));
+wss.on('error',e=>console.error('wss error:',e));
 wss.on('connection',ws=>{
+  console.log('connection opened');
+  ws.on('error',e=>console.error('socket error:',e));
   ws.isAlive=true;ws.on('pong',()=>ws.isAlive=true);
   ws.on('message',raw=>{
     let m;try{m=JSON.parse(raw);}catch(e){return;}

@@ -1,0 +1,14 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connection test</title>
+<body style="font-family:system-ui;background:#1b1a2e;color:#fff;padding:16px"><h2>Connection test</h2><pre id="o" style="white-space:pre-wrap;font-size:1rem"></pre>
+<script>
+const o=document.getElementById('o'),L=t=>o.textContent+=t+'\n';
+L('Page loaded: OK');L('Address: '+location.host+' ('+location.protocol+')');
+const proto=location.protocol==='https:'?'wss':'ws';
+const t0=Date.now();
+const ws=new WebSocket(proto+'://'+location.host);
+ws.onopen=()=>{L('WebSocket opened after '+(Date.now()-t0)+' ms: OK');ws.send(JSON.stringify({type:'create',name:'Tester'}));};
+ws.onmessage=e=>{const m=JSON.parse(e.data);L('Server replied: '+m.type+(m.type==='state'?' (room code '+m.state.code+')':'')+(m.message?' - '+m.message:''));if(m.type==='state')L('RESULT: everything works. You can make a game.');};
+ws.onerror=()=>L('WebSocket error: the connection was blocked or refused');
+ws.onclose=e=>L('WebSocket closed. code='+e.code+' reason='+(e.reason||'none'));
+setTimeout(()=>{if(ws.readyState!==1)L('Still not connected after 15 seconds.');},15000);
+</script>
