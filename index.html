@@ -1,0 +1,237 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dungeons and Disasters</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#1b1a2e;--panel:#2a2850;--accent:#f5b83d;--text:#f3f0ff}
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,serif;background:var(--bg);color:var(--text);transition:.4s}
+h1,h2,h3{margin:.3em 0;color:var(--accent)}
+.wrap{max-width:1100px;margin:auto;padding:16px}
+.panel{background:var(--panel);border-radius:12px;padding:14px;margin-bottom:12px}
+input,select,textarea,button{font:inherit;padding:8px;border-radius:8px;border:1px solid #0004;margin:3px 0}
+input,select,textarea{background:#fff;color:#222;width:100%}
+button{background:var(--accent);color:#222;cursor:pointer;font-weight:bold;width:auto}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:12px}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+#log{height:300px;overflow:auto;background:#0003;border-radius:8px;padding:8px}
+.roll{color:var(--accent)}.sys{opacity:.6;font-style:italic}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.row input{width:auto;flex:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.pc{border-left:4px solid var(--accent);padding-left:8px;margin:8px 0}
+.turn{background:#ffffff22;border-left-width:8px}.crit{color:#7dff7d}.fail{color:#ff6b6b}
+#dice{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#000a;z-index:9;pointer-events:none}
+#dnum{font-size:9rem;font-weight:bold;color:var(--accent);text-shadow:0 0 30px var(--accent)}
+#dnum.spin{animation:sp .25s linear infinite}@keyframes sp{from{transform:rotate(0) scale(.9)}50%{transform:rotate(180deg) scale(1.1)}to{transform:rotate(360deg) scale(.9)}}
+#dnum.pop{animation:pop .4s ease-out}@keyframes pop{from{transform:scale(2.2)}to{transform:scale(1)}}
+#dlbl{font-size:1.4rem;text-align:center}
+.code{font-size:2em;letter-spacing:.2em;color:var(--accent)}
+</style></head><body><div class="wrap">
+<h1>🎲 Dungeons and Disasters</h1>
+<div id="lobby" class="panel">
+ <input id="name" placeholder="Your name" maxlength="20">
+ <div class="row"><button onclick="create()">Create room (I'm the DM)</button></div>
+ <h3>or join friends</h3>
+ <div class="row"><input id="code" placeholder="Room code" maxlength="5" style="text-transform:uppercase"><button onclick="join()">Join as player</button></div>
+ <p style="opacity:.7;font-size:.9em">The DM's browser tab hosts the game. The DM must keep it open.</p>
+ <p id="err" style="color:#ff8a8a"></p>
+</div>
+<div id="game" style="display:none">
+ <div class="panel"><div class="row"><div>Room code: <span class="code" id="rcode"></span></div>
+  <div style="margin-left:auto"><label>Theme <select id="theme" onchange="setTheme()"></select></label></div></div>
+  <div id="themeinfo"></div></div>
+ <div class="grid"><div>
+  <div class="panel"><h2>Current scene</h2><p id="scene"></p>
+   <div id="dmtools"><textarea id="sceneIn" rows="3" placeholder="Describe the scene..."></textarea>
+   <button onclick="send({type:'scene',text:sceneIn.value})">Set scene</button>
+   <button onclick="sceneIn.value=hook()">Random theme hook</button>
+   <div class="row"><select id="cskill"></select><input id="dc" type="number" value="12" style="width:70px;flex:none" title="DC"><button onclick="callRoll()">Call for roll</button><button onclick="send({type:'clearcall'})">Clear</button></div>
+   <div class="row"><input id="foeN" placeholder="Monster name"><input id="foeH" type="number" placeholder="HP" style="width:70px;flex:none"><button onclick="addFoe()">Add to combat</button></div></div></div>
+  <div id="callbar" class="panel" style="display:none"></div>
+  <div class="panel" id="combatP" style="display:none"><h2>Combat</h2><div id="combat"></div></div>
+  <div class="panel"><h2>Table log</h2><div id="log"></div>
+   <div class="row"><input id="chat" placeholder="Say something..." onkeydown="if(event.key==='Enter')chatSend()"><button onclick="chatSend()">Send</button></div>
+   <div class="row" style="margin-top:8px"><select id="cnt" style="width:60px"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+   <select id="sides" style="width:90px"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option selected>20</option><option>100</option></select>
+   <input id="mod" type="number" value="0" style="width:70px;flex:none" title="modifier">
+   <select id="mode" style="width:130px" title="d20 single roll only"><option value="normal">Normal</option><option value="adv">Advantage</option><option value="dis">Disadvantage</option></select>
+   <label id="secretL" style="display:none"><input type="checkbox" id="secret" style="width:auto"> secret</label>
+   <button onclick="rollDice()">🎲 Roll</button></div>
+   <div class="row"><select id="skill"></select><button onclick="rollSkill()">Roll check</button><button id="initBtn" onclick="send({type:'init'})">Roll initiative</button></div></div>
+ </div><div>
+  <div class="panel"><h2>Party</h2><div id="party"></div></div>
+  <div class="panel" id="sheetPanel"><h2>My character</h2><div id="sheet"></div><button onclick="saveSheet()">Save sheet</button></div>
+ </div></div>
+</div></div>
+<div id="dice"><div id="dnum"></div><div id="dlbl"></div></div>
+<script>
+const THEMES={
+fantasy:{n:'⚔️ Medieval Fantasy',bg:'#1f1a2e',panel:'#2f2850',accent:'#f5b83d',classes:['Fighter','Wizard','Rogue','Cleric','Ranger','Paladin'],hooks:['A dragon has been seen circling the old keep.','The king\'s crown has vanished and the tavern is full of suspects.','A map in a dead adventurer\'s pocket points to a lost dwarven vault.']},
+spongebob:{n:'🧽 Bikini Bottom',bg:'#0b4f7a',panel:'#1478a8',accent:'#ffe43a',classes:['Fry Cook','Karate Squirrel','Jellyfish Hunter','Grumpy Cashier','Starfish Slacker','Plankton Schemer'],hooks:['The secret formula is missing and everyone blames Plankton.','A mysterious fog rolls in and the Flying Dutchman wants a favor.','The Krusty Krab is hosting a talent show with a very strange prize.']},
+adventure:{n:'🗡️ Land of Ooo',bg:'#2a6b3a',panel:'#3f8f55',accent:'#ffd24d',classes:['Hero Adventurer','Magic Dog','Vampire Rocker','Candy Knight','Ice Wizard','Wild Magic Kid'],hooks:['The Candy Kingdom has been turned into a giant sandwich.','A strange comet brings a mathematical monster to Ooo.','The Ice Kingdom is stealing all the music in the land.']},
+modern:{n:'🏙️ Modern Day',bg:'#222831',panel:'#393e46',accent:'#00adb5',classes:['Detective','Hacker','Street Medic','Journalist','Ex-Soldier','Rich Eccentric'],hooks:['A blackout hits the city and something is moving in the subway.','A stranger leaves a locked briefcase and a phone number.','Your small town\'s annual festival hides a decades-old secret.']},
+cyberpunk:{n:'🌆 Cyberpunk',bg:'#12001f',panel:'#2b0a4a',accent:'#ff2bd6',classes:['Netrunner','Street Samurai','Fixer','Techie','Corp Defector','Cyborg Medic'],hooks:['A corp AI has gone rogue and is hiring mercenaries.','A heist on a skyscraper vault goes sideways.','Your implants started receiving a message from a dead friend.']},
+pirates:{n:'🏴‍☠️ Pirate Seas',bg:'#0d2b3e',panel:'#16465f',accent:'#e8c07d',classes:['Captain','Quartermaster','Cannoneer','Sea Witch','Navigator','Stowaway'],hooks:['A ghost ship appears with your captain\'s name on its hull.','A kraken guards a treasure island.','The Navy offers a pardon for one impossible job.']},
+western:{n:'🤠 Wild West',bg:'#3b2415',panel:'#5c3a22',accent:'#e9a14a',classes:['Gunslinger','Sheriff','Outlaw','Preacher','Prospector','Medicine Man'],hooks:['A train carrying gold vanishes from the tracks.','A ghost town comes alive every full moon.','A duel at high noon has a supernatural twist.']},
+zombie:{n:'🧟 Apocalypse',bg:'#1a1f18',panel:'#2d3a29',accent:'#9be564',classes:['Scavenger','Medic','Mechanic','Scout','Survivor Leader','Ex-Chef'],hooks:['A radio signal promises a safe zone 100 miles away.','Supplies are low and a locked bunker lies ahead.','A stranger in your group has been bitten and hides it.']},
+space:{n:'🚀 Space Opera',bg:'#05061a',panel:'#16194a',accent:'#6ec8ff',classes:['Pilot','Engineer','Psychic','Bounty Hunter','Android','Diplomat'],hooks:['Your ship picks up a distress call from a long-lost fleet.','A trade deal at a space station is a trap.','An ancient alien artifact starts whispering.']},
+superhero:{n:'🦸 Superheroes',bg:'#1a1a40',panel:'#2d2d7a',accent:'#ff4d4d',classes:['Speedster','Brawler','Mastermind','Mystic','Gadgeteer','Shapeshifter'],hooks:['A villain gives the city 24 hours to unmask a hero.','A meteor gives powers to ordinary people, including a rival.','Your team is framed for a bank robbery.']}
+};
+let myId,state=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+Object.entries(THEMES).forEach(([k,t])=>$('theme').add(new Option(t.n,k)));
+let peer,conn,isHost=false,room=null,hostMe=null;
+const STATS=['str','dex','con','int','wis','cha'];
+const uid=()=>Math.random().toString(36).slice(2,9);
+const mod=v=>Math.floor(((parseInt(v)||10)-10)/2);
+const d=n=>1+Math.floor(Math.random()*n);
+const makeCode=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join('');};
+function glog(text,kind='sys',extra={}){room.log.push({id:uid(),text,kind,t:Date.now(),...extra});if(room.log.length>200)room.log.shift();}
+function viewFor(p){return {code:room.code,theme:room.theme,scene:room.scene,call:room.call,combat:room.combat,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,sheet:x.sheet}))};}
+function pushAll(){room.players.forEach(p=>{const v=viewFor(p);if(p.conn){if(p.conn.open)p.conn.send({type:'state',state:v});}else{state=JSON.parse(JSON.stringify(v));render();}});}
+function sortCombat(c){const cur=c.list[c.turn];c.list.sort((a,b)=>b.init-a.init);c.turn=Math.max(0,c.list.indexOf(cur));}
+function hostHandle(me,m){
+  const dm=me.role==='dm';
+  if(m.type==='chat'){glog(me.name+': '+String(m.text||'').slice(0,500),'chat');}
+  else if(m.type==='roll'){
+    let sides=[4,6,8,10,12,20,100].includes(m.sides)?m.sides:20;
+    let n=Math.min(Math.max(parseInt(m.count)||1,1),10);
+    let bonus=Math.max(-20,Math.min(20,parseInt(m.mod)||0));
+    let label=String(m.label||'').slice(0,40);
+    const stat=STATS.includes(m.stat)?m.stat:null;
+    if(stat){sides=20;n=1;bonus=(me.sheet?mod(me.sheet[stat]):0)+(parseInt(m.extra)||0);}
+    let mode=['adv','dis'].includes(m.mode)&&sides===20&&n===1?m.mode:'normal';
+    let rolls=Array.from({length:mode==='normal'?n:2},()=>d(sides));
+    let kept=rolls;
+    if(mode==='adv')kept=[Math.max(...rolls)];else if(mode==='dis')kept=[Math.min(...rolls)];
+    const total=kept.reduce((a,b)=>a+b,0)+bonus;
+    const crit=sides===20&&n===1?(kept[0]===20?'crit':kept[0]===1?'fail':''):'';
+    let dc=null,pass=null;
+    if(m.answerCall&&room.call&&!dm){dc=room.call.dc;pass=total>=dc;if(!room.call.done.includes(me.id))room.call.done.push(me.id);}
+    const secret=dm&&!!m.secret;
+    const r={who:me.name,sides,n,rolls,kept,bonus,total,mode,crit,label,dc,pass};
+    const txt=`${secret?'(Secret) ':''}${me.name} rolled ${label?label+' ':''}${n}d${sides}${bonus?(bonus>0?'+':'')+bonus:''}${mode!=='normal'?' ('+(mode==='adv'?'advantage':'disadvantage')+')':''}: [${rolls.join(', ')}] = ${total}`+(crit==='crit'?' NAT 20!':crit==='fail'?' Nat 1...':'')+(dc!==null?` vs DC ${dc}: ${pass?'SUCCESS':'FAIL'}`:'');
+    glog(txt,'roll',{r,dmOnly:secret});
+  }
+  else if(m.type==='scene'&&dm){room.scene=String(m.text||'').slice(0,2000);glog('The DM sets a new scene.');}
+  else if(m.type==='theme'&&dm){room.theme=THEMES[m.theme]?m.theme:'fantasy';glog('Theme changed to '+room.theme+'.');}
+  else if(m.type==='sheet'&&!dm&&m.sheet){me.sheet={cls:String(m.sheet.cls||'').slice(0,30),notes:String(m.sheet.notes||'').slice(0,1000)};
+    ['hp','maxhp','ac','str','dex','con','int','wis','cha'].forEach(k=>me.sheet[k]=parseInt(m.sheet[k])||0);}
+  else if(m.type==='hp'&&dm){const p=room.players.find(x=>x.id===m.id);if(p&&p.sheet){p.sheet.hp=Math.max(0,Math.min(p.sheet.maxhp,parseInt(m.hp)||0));glog(`${p.name}'s HP is now ${p.sheet.hp}/${p.sheet.maxhp}.`);}}
+  else if(m.type==='call'&&dm){room.call={label:String(m.label||'Check').slice(0,40),stat:STATS.includes(m.stat)?m.stat:'dex',dc:Math.max(1,Math.min(40,parseInt(m.dc)||10)),done:[]};
+    glog(`The DM calls for ${room.call.label} (${room.call.stat.toUpperCase()}) DC ${room.call.dc}.`);}
+  else if(m.type==='clearcall'&&dm){room.call=null;}
+  else if(m.type==='init'&&!dm){
+    if(!room.combat)room.combat={round:1,turn:0,list:[]};
+    if(!room.combat.list.find(x=>x.id===me.id)){const v=d(20),b=mod(me.sheet.dex),t=v+b;
+      room.combat.list.push({id:me.id,name:me.name,init:t,foe:false});sortCombat(room.combat);
+      glog(`${me.name} rolled initiative: ${v}${b>=0?'+':''}${b} = ${t}`,'roll',{r:{who:me.name,sides:20,n:1,rolls:[v],kept:[v],bonus:b,total:t,mode:'normal',crit:v===20?'crit':v===1?'fail':'',label:'Initiative',dc:null,pass:null}});}
+  }
+  else if(m.type==='addfoe'&&dm){
+    if(!room.combat)room.combat={round:1,turn:0,list:[]};
+    const hp=Math.max(1,parseInt(m.hp)||10);
+    room.combat.list.push({id:uid(),name:String(m.name||'Monster').slice(0,24),init:parseInt(m.init)||d(20),foe:true,hp,maxhp:hp});sortCombat(room.combat);}
+  else if(m.type==='foehp'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){f.hp=Math.max(0,Math.min(f.maxhp,f.hp+(parseInt(m.delta)||0)));if(f.hp===0)glog(f.name+' is down!');}}
+  else if(m.type==='remove'&&dm&&room.combat){const i=room.combat.list.findIndex(x=>x.id===m.id);if(i>=0){room.combat.list.splice(i,1);if(room.combat.turn>=room.combat.list.length)room.combat.turn=0;}}
+  else if(m.type==='next'&&dm&&room.combat&&room.combat.list.length){const c=room.combat;c.turn++;if(c.turn>=c.list.length){c.turn=0;c.round++;}glog(`Round ${c.round}: it is ${c.list[c.turn].name}'s turn.`);}
+  else if(m.type==='endcombat'&&dm){room.combat=null;glog('Combat ended.');}
+  pushAll();
+}
+function showGame(){$('lobby').style.display='none';$('game').style.display='block';}
+function create(){
+  const name=$('name').value.trim().slice(0,20);if(!name){$('err').textContent='Enter a name';return;}
+  if(peer)peer.destroy();
+  const code=makeCode();peer=new Peer('dd-'+code);
+  peer.on('error',e=>{if(e.type==='unavailable-id')create();else $('err').textContent='Connection error: '+e.type;});
+  peer.on('open',()=>{
+    isHost=true;room={code,theme:'fantasy',scene:'The adventure awaits...',log:[],players:[],call:null,combat:null};
+    hostMe={id:uid(),name,role:'dm',sheet:null,conn:null};room.players.push(hostMe);myId=hostMe.id;
+    glog(name+' created the room as DM.');showGame();pushAll();});
+  peer.on('connection',c=>{
+    c.on('data',m=>{
+      if(m.type==='join'&&!c.__p){
+        const nm=String(m.name||'').trim().slice(0,20);
+        if(!nm){c.send({type:'error',message:'Enter a name'});return;}
+        if(room.players.filter(p=>p.role==='player').length>=4){c.send({type:'error',message:'Room full (4 players max)'});return;}
+        const p={id:uid(),name:nm,role:'player',sheet:{cls:'',hp:10,maxhp:10,ac:10,str:10,dex:10,con:10,int:10,wis:10,cha:10,notes:''},conn:c};
+        c.__p=p;room.players.push(p);glog(nm+' joined.');c.send({type:'joined',id:p.id});pushAll();
+      }else if(c.__p){try{hostHandle(c.__p,m);}catch(e){console.error(e);}}
+    });
+    c.on('close',()=>{const p=c.__p;if(!p)return;room.players=room.players.filter(x=>x!==p);
+      if(room.combat)room.combat.list=room.combat.list.filter(x=>x.id!==p.id);glog(p.name+' left.');pushAll();});
+  });
+}
+function join(){
+  const name=$('name').value.trim().slice(0,20),code=$('code').value.trim().toUpperCase();
+  if(!name){$('err').textContent='Enter a name';return;}
+  if(code.length!==5){$('err').textContent='Enter the 5-character room code';return;}
+  if(peer)peer.destroy();
+  peer=new Peer();
+  peer.on('error',e=>{$('err').textContent=e.type==='peer-unavailable'?'Room not found (is the DM online?)':'Connection error: '+e.type;});
+  peer.on('open',()=>{
+    conn=peer.connect('dd-'+code,{reliable:true});
+    conn.on('open',()=>conn.send({type:'join',name}));
+    conn.on('data',m=>{
+      if(m.type==='error')$('err').textContent=m.message;
+      if(m.type==='joined'){myId=m.id;showGame();}
+      if(m.type==='state'){state=m.state;render();}});
+    conn.on('close',()=>{if(state)alert('The DM left or the connection dropped. Refresh to rejoin.');});
+  });
+}
+const send=o=>{if(isHost)hostHandle(hostMe,o);else if(conn&&conn.open)conn.send(o);};
+const me=()=>state.players.find(p=>p.id===myId);
+const hook=()=>{const h=THEMES[state.theme].hooks;return h[Math.floor(Math.random()*h.length)];};
+function setTheme(){send({type:'theme',theme:$('theme').value});}
+function chatSend(){if($('chat').value.trim()){send({type:'chat',text:$('chat').value});$('chat').value='';}}
+const SKILLS=[['Athletics','str'],['Acrobatics','dex'],['Sleight of Hand','dex'],['Stealth','dex'],['Arcana','int'],['History','int'],['Investigation','int'],['Nature','int'],['Religion','int'],['Animal Handling','wis'],['Insight','wis'],['Medicine','wis'],['Perception','wis'],['Survival','wis'],['Deception','cha'],['Intimidation','cha'],['Performance','cha'],['Persuasion','cha'],['Strength save','str'],['Dexterity save','dex'],['Constitution save','con'],['Wisdom save','wis']];
+['skill','cskill'].forEach(id=>SKILLS.forEach((s,i)=>$(id).add(new Option(s[0]+' ('+s[1].toUpperCase()+')',i))));
+const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
+function rollDice(){send({type:'roll',count:+$('cnt').value,sides:+$('sides').value,mod:+$('mod').value,mode:$('mode').value,secret:$('secret').checked});}
+function rollSkill(){const s=SKILLS[$('skill').value];send({type:'roll',stat:s[1],label:s[0],mode:$('mode').value,secret:$('secret').checked});}
+function callRoll(){const s=SKILLS[$('cskill').value];send({type:'call',label:s[0],stat:s[1],dc:+$('dc').value});}
+function answerCall(){const c=state.call;send({type:'roll',stat:c.stat,label:c.label,mode:$('mode').value,answerCall:true});}
+function addFoe(){send({type:'addfoe',name:$('foeN').value,hp:+$('foeH').value});$('foeN').value='';}
+let seen=null,dtimer=null;
+function animate(r){
+  const o=$('dice'),n=$('dnum'),l=$('dlbl');clearInterval(dtimer);
+  o.style.display='flex';n.className='spin';n.style.color='';l.textContent=r.who+' rolls '+(r.label||r.n+'d'+r.sides)+'...';
+  dtimer=setInterval(()=>n.textContent=1+Math.floor(Math.random()*r.sides),70);
+  setTimeout(()=>{clearInterval(dtimer);n.className='pop';n.textContent=r.total;n.className='pop '+r.crit;
+    l.innerHTML=esc(r.who)+(r.label?' - '+esc(r.label):'')+'<br>['+r.rolls.join(', ')+']'+(r.bonus?(r.bonus>0?' +':' ')+r.bonus:'')+(r.mode!=='normal'?' ('+(r.mode==='adv'?'advantage':'disadvantage')+')':'')+(r.crit==='crit'?'<br>NATURAL 20!':r.crit==='fail'?'<br>Natural 1...':'')+(r.dc!==null?'<br>DC '+r.dc+': '+(r.pass?'SUCCESS':'FAIL'):'');},900);
+  setTimeout(()=>{o.style.display='none';},3000);
+}
+function renderCall(){const c=state.call,dm=me().role==='dm',el=$('callbar');if(!c){el.style.display='none';return;}el.style.display='block';
+  const done=c.done.map(id=>(state.players.find(p=>p.id===id)||{}).name).filter(Boolean);
+  el.innerHTML=`<h3>📣 DM calls for ${esc(c.label)} (${c.stat.toUpperCase()}), DC ${c.dc}</h3>`+(dm?`Rolled: ${esc(done.join(', ')||'nobody yet')}`:(c.done.includes(myId)?'You rolled.':`<button onclick="answerCall()">Roll it</button>`));}
+function renderCombat(){const c=state.combat,dm=me().role==='dm';$('combatP').style.display=c?'block':'none';if(!c)return;
+  $('combat').innerHTML=`<b>Round ${c.round}</b>`+c.list.map((x,i)=>`<div class="pc ${i===c.turn?'turn':''}">${i===c.turn?'▶ ':''}<b>${esc(x.name)}</b> (init ${x.init})${x.foe?` HP ${x.hp}/${x.maxhp}`:''}`+(dm?(x.foe?[-5,-1,1,5].map(d=>` <button onclick="send({type:'foehp',id:'${x.id}',delta:${d}})">${d>0?'+':''}${d}</button>`).join(''):'')+` <button onclick="send({type:'remove',id:'${x.id}'})">✕</button>`:'')+`</div>`).join('')+(dm?`<button onclick="send({type:'next'})">Next turn</button> <button onclick="send({type:'endcombat'})">End combat</button>`:'');}
+function saveSheet(){const s={};['cls','hp','maxhp','ac','str','dex','con','int','wis','cha','notes'].forEach(k=>s[k]=$('f_'+k).value);send({type:'sheet',sheet:s});}
+let sheetBuilt=false;
+function render(){
+  const t=THEMES[state.theme],r=document.documentElement.style;
+  r.setProperty('--bg',t.bg);r.setProperty('--panel',t.panel);r.setProperty('--accent',t.accent);
+  const dm=me().role==='dm';
+  $('rcode').textContent=state.code;$('theme').value=state.theme;$('theme').disabled=!dm;
+  $('themeinfo').innerHTML='Suggested classes: '+t.classes.map(esc).join(', ');
+  $('scene').textContent=state.scene;$('dmtools').style.display=dm?'block':'none';
+  $('sheetPanel').style.display=dm?'none':'block';
+  $('secretL').style.display=dm?'inline':'none';$('initBtn').style.display=dm?'none':'inline';
+  if(!seen)seen=new Set(state.log.map(l=>l.id));else{const fr=state.log.filter(l=>l.r&&!seen.has(l.id));if(fr.length)animate(fr[fr.length-1].r);state.log.forEach(l=>seen.add(l.id));}
+  renderCall();renderCombat();
+  const lg=$('log'),atBottom=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-30;
+  lg.innerHTML=state.log.map(l=>`<div class="${l.kind}">${esc(l.text)}</div>`).join('');
+  if(atBottom)lg.scrollTop=lg.scrollHeight;
+  $('party').innerHTML=state.players.map(p=>{
+    if(p.role==='dm')return `<div class="pc"><b>${esc(p.name)}</b> 👑 Dungeon Master</div>`;
+    const s=p.sheet;
+    return `<div class="pc"><b>${esc(p.name)}</b> — ${esc(s.cls||'no class')}<br>HP ${s.hp}/${s.maxhp} · AC ${s.ac}<br>${['str','dex','con','int','wis','cha'].map(k=>k.toUpperCase()+' '+s[k]+' ('+fm(s[k])+')').join(' ')}`+
+    (dm?`<br>`+[-5,-1,1,5].map(d=>`<button onclick="send({type:'hp',id:'${p.id}',hp:${s.hp+d}})">${d>0?'+':''}${d}</button>`).join(' '):'')+`</div>`;}).join('');
+  if(!dm&&!sheetBuilt){
+    const s=me().sheet;
+    $('sheet').innerHTML=`<input id="f_cls" list="cl" placeholder="Class / role" value="${esc(s.cls)}"><datalist id="cl" ></datalist>
+    <div class="stats">`+['hp','maxhp','ac','str','dex','con','int','wis','cha'].map(k=>`<label>${k.toUpperCase()}<input type="number" id="f_${k}" value="${s[k]}"></label>`).join('')+`</div>
+    <textarea id="f_notes" rows="3" placeholder="Notes, inventory...">${esc(s.notes)}</textarea>`;
+    sheetBuilt=true;
+  }
+  if(!dm&&sheetBuilt){const s=me().sheet,f=$('f_hp');if(f&&document.activeElement!==f)f.value=s.hp;}
+  if(!dm&&$('cl'))$('cl').innerHTML=t.classes.map(c=>`<option value="${esc(c)}">`).join('');
+}
+</script></body></html>
