@@ -50,15 +50,20 @@ details summary{cursor:pointer;font-weight:700}
  <p class="lead">Play tabletop adventures with your friends, right in your browser.</p>
  <div class="card"><label class="l">Step 1: Your name</label><input id="name" placeholder="Type your name" maxlength="20"></div>
  <div class="two">
-  <div class="card"><h2>🧙 I am the Dungeon Master</h2><p class="hint">Start a new game. You get a room code to send to your friends.</p><button class="big" onclick="create()">Create room</button></div>
-  <div class="card"><h2>⚔️ I am a Player</h2><p class="hint">Your DM gave you a 5-character code? Type it here.</p><input id="code" placeholder="ROOM CODE" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.3em"><button class="big" onclick="join()">Join game</button></div>
+  <div class="card"><h2>🧙 I am the Dungeon Master</h2><p class="hint">Start a new game. You get a room code to send to your friends.</p><button class="big" onclick="create()">Create lobby</button></div>
+  <div class="card"><h2>⚔️ I am a Player</h2><p class="hint">Your DM gave you a 5-character code? Type it here.</p><input id="code" placeholder="ROOM CODE" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.3em"><button class="big" onclick="join()">Join lobby</button></div>
  </div>
  <p id="err" style="color:#ff8a8a;text-align:center"></p>
  <details class="card"><summary>How does this work?</summary>
-  <ol><li>The DM (the storyteller) creates a room and shares the code.</li><li>Up to 4 players join with the code.</li><li>The DM picks a theme, sets the scene and moves the party around the map.</li><li>Everyone rolls dice, chats and fights monsters together.</li></ol>
+  <ol><li>The DM (the storyteller) creates a lobby and shares the code or invite link.</li><li>Up to 4 players join and press the ready button.</li><li>The DM picks a theme and presses Start adventure.</li><li>Everyone rolls dice, chats and fights monsters together.</li></ol>
   <p class="hint">If you refresh or lose connection, join again with the same name and code to get your seat back.</p></details>
 </div>
 <div id="game" style="display:none">
+ <div id="waiting" style="display:none">
+  <div class="card" style="text-align:center"><h2>🏰 Lobby</h2><p class="hint">Share this code with your friends</p><div class="code" id="wcode" style="font-size:2rem;display:inline-block"></div>
+   <div><button onclick="copyCode()">Copy code</button><button class="ghost" onclick="copyLink()">Copy invite link</button></div><p id="wcount" class="hint"></p></div>
+  <div class="card"><h2>👥 Who is here</h2><div id="wlist"></div><button id="readyBtn" onclick="send({type:'ready'})"></button><button id="startBtn" class="big" onclick="send({type:'start'})">⚔️ Start adventure</button><p id="wtip" class="hint"></p></div>
+ </div>
  <nav id="tabs"><button class="ghost" data-t="map" onclick="showTab('map')">🗺️ Map</button><button class="ghost" data-t="play" onclick="showTab('play')">🎲 Play</button><button class="ghost" data-t="party" onclick="showTab('party')">🧙 Party</button><button class="ghost" data-t="chat" onclick="showTab('chat')">💬 Chat</button><button class="ghost" data-t="dm" id="dmTab" onclick="showTab('dm')">🛠️ DM tools</button></nav>
  <section class="tab" id="t_map">
   <div class="card"><h2>🗺️ World map</h2><p class="hint" id="maphint"></p><div id="map"></div></div>
@@ -106,6 +111,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ws=null,myName='';
 const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
+const qRoom=new URLSearchParams(location.search).get('room');if(qRoom)$('code').value=qRoom.toUpperCase().slice(0,5);
 function showGame(){$('lobby').style.display='none';$('game').style.display='block';$('hdr').style.display='block';showTab('map');}
 let mode='ws',sid='',chain=Promise.resolve(),failures=0;
 function handle(m){
@@ -160,6 +166,7 @@ const send=o=>{if(mode==='poll')post(o);else if(ws&&ws.readyState===1)ws.send(JS
 const me=()=>state.players.find(p=>p.id===myId);
 const hook=()=>{const h=THEMES[state.theme].hooks;return h[Math.floor(Math.random()*h.length)];};
 function copyCode(){if(navigator.clipboard)navigator.clipboard.writeText(state.code);toast('Room code copied');}
+function copyLink(){if(navigator.clipboard)navigator.clipboard.writeText(location.origin+'/?room='+state.code);toast('Invite link copied');}
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',2800);}
 function showTab(t){document.querySelectorAll('.tab').forEach(e=>e.style.display=e.id==='t_'+t?'block':'none');document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));}
 function chatSend(){const v=$('chat').value.trim();if(v){send({type:'chat',text:v,to:$('chatTo').value||null,ic:$('chatIC').checked});$('chat').value='';}}
@@ -212,7 +219,17 @@ function renderMap(){
   const sel=selLoc!==null&&selLoc!==cur?L[selLoc]:null;
   $('locinfo').innerHTML=`<h2>📍 The party is at: ${L[cur][0]} ${esc(L[cur][1])}</h2><p>${esc(L[cur][2])}</p>`+(sel?`<hr style="opacity:.2"><b>${sel[0]} ${esc(sel[1])}</b><br>${esc(sel[2])}`:'');
 }
-let sheetBuilt=false,lastKey=null,lastTheme=null;
+function renderWaiting(){
+  const dm=me().role==='dm',pl=state.players;
+  $('wcode').textContent=state.code;
+  $('wlist').innerHTML=pl.map(p=>`<div class="pc">${p.role==='dm'?'👑 ':''}<b>${esc(p.name)}</b> ${p.role==='dm'?'(Dungeon Master)':(p.ready?'✅ Ready':'⏳ Not ready')}</div>`).join('');
+  $('wcount').textContent=pl.filter(p=>p.role==='player').length+' of 4 players joined';
+  $('readyBtn').style.display=dm?'none':'inline-block';
+  $('readyBtn').textContent=me().ready?'Not ready yet':'I am ready';
+  $('startBtn').style.display=dm?'block':'none';
+  $('wtip').textContent=dm?'Pick a theme at the top, wait for your players, then press Start adventure.':'Waiting for the DM to start. Press the ready button when you are set.';
+}
+let sheetBuilt=false,lastKey=null,lastTheme=null,wasWaiting=false;
 function render(){
   const t=THEMES[state.theme],r=document.documentElement.style;
   r.setProperty('--bg',t.bg);r.setProperty('--panel',t.panel);r.setProperty('--accent',t.accent);
@@ -245,5 +262,10 @@ function render(){
   }
   if(!dm&&sheetBuilt){const s=me().sheet,f=$('f_hp');if(f&&document.activeElement!==f)f.value=s.hp;}
   if(!dm&&$('cl'))$('cl').innerHTML=t.classes.map(c=>`<option value="${esc(c)}">`).join('');
+  const w=!state.started;
+  $('waiting').style.display=w?'block':'none';$('tabs').style.display=w?'none':'flex';
+  if(w){document.querySelectorAll('.tab').forEach(e=>e.style.display='none');renderWaiting();}
+  else if(wasWaiting){showTab('map');}
+  wasWaiting=w;
 }
 </script></body></html>

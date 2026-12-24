@@ -53,7 +53,7 @@ const mod=v=>Math.floor(((parseInt(v)||10)-10)/2);
 const d=n=>1+Math.floor(Math.random()*n);
 const makeCode=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s;do{s=Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join('');}while(rooms.has(s));return s;};
 function glog(room,text,kind='sys',extra={}){room.log.push({id:uid(),text,kind,t:Date.now(),...extra});if(room.log.length>200)room.log.shift();}
-function viewFor(room,p){return {code:room.code,theme:room.theme,loc:room.loc,scene:room.scene,call:room.call,combat:room.combat,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,sheet:x.sheet}))};}
+function viewFor(room,p){return {code:room.code,theme:room.theme,loc:room.loc,scene:room.scene,call:room.call,combat:room.combat,started:room.started,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,ready:!!x.ready,sheet:x.sheet}))};}
 function pushAll(room){room.players.forEach(p=>{if(p.ws&&p.ws.readyState===1)p.ws.send(JSON.stringify({type:'state',state:viewFor(room,p)}));});}
 function sortCombat(c){const cur=c.list[c.turn];c.list.sort((a,b)=>b.init-a.init);c.turn=Math.max(0,c.list.indexOf(cur));}
 function handle(room,me,m){
@@ -79,6 +79,8 @@ function handle(room,me,m){
     const txt=`${secret?'(Secret) ':''}${me.name} rolled ${label?label+' ':''}${n}d${sides}${bonus?(bonus>0?'+':'')+bonus:''}${mode!=='normal'?' ('+(mode==='adv'?'advantage':'disadvantage')+')':''}: [${rolls.join(', ')}] = ${total}`+(crit==='crit'?' NAT 20!':crit==='fail'?' Nat 1...':'')+(dc!==null?` vs DC ${dc}: ${pass?'SUCCESS':'FAIL'}`:'');
     glog(room,txt,'roll',{r,dmOnly:secret});
   }
+  else if(m.type==='ready'&&!dm){me.ready=!me.ready;}
+  else if(m.type==='start'&&dm){if(!room.started){room.started=true;glog(room,'The adventure begins!');}}
   else if(m.type==='scene'&&dm){room.scene=String(m.text||'').slice(0,2000);glog(room,'The DM sets a new scene.');}
   else if(m.type==='theme'&&dm){room.theme=THEMES[m.theme]?m.theme:'fantasy';room.loc=0;glog(room,'Theme changed to '+THEMES[room.theme].n+'. The party starts at '+THEMES[room.theme].map.locs[0][1]+'.');}
   else if(m.type==='move'&&dm){const L=THEMES[room.theme].map.locs,i=parseInt(m.loc);if(i>=0&&i<L.length&&i!==room.loc){room.loc=i;glog(room,'The party travels to '+L[i][1]+'.');}}
@@ -113,7 +115,7 @@ function onMessage(ws,raw){
     if(!name)return fail(ws,'Please type your name first.');
     if(m.type==='create'){
       const code=makeCode();
-      const room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null,last:Date.now()};
+      const room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null,started:false,last:Date.now()};
       const p={id:uid(),name,role:'dm',sheet:null,ws};room.players.push(p);rooms.set(code,room);
       ws.p=p;ws.room=room;glog(room,name+' created the room as DM.');
       ws.send(JSON.stringify({type:'joined',id:p.id}));pushAll(room);
