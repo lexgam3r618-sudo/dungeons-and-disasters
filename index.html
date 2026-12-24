@@ -107,15 +107,44 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let ws=null,myName='';
 const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
 function showGame(){$('lobby').style.display='none';$('game').style.display='block';$('hdr').style.display='block';showTab('map');}
+let mode='ws',sid='',chain=Promise.resolve(),failures=0;
+function handle(m){
+  if(m.type==='error')$('err').textContent=m.message;
+  if(m.type==='joined'){myId=m.id;if($('lobby').style.display!=='none')showGame();}
+  if(m.type==='state'){state=m.state;render();}
+}
+function lost(){
+  if(state){toast('Connection lost. Reconnecting...');setTimeout(()=>openWs({type:'join',name:myName,code:state.code}),2000);}
+  else if(!$('err').textContent)$('err').textContent='Could not reach the game server. Try again in a moment.';
+}
 function openWs(first){
-  const proto=location.protocol==='https:'?'wss':'ws';
-  ws=new WebSocket(proto+'://'+location.host);
-  ws.onopen=()=>ws.send(JSON.stringify(first));
-  ws.onmessage=e=>{const m=JSON.parse(e.data);
-    if(m.type==='error')$('err').textContent=m.message;
-    if(m.type==='joined'){myId=m.id;if($('lobby').style.display!=='none')showGame();}
-    if(m.type==='state'){state=m.state;render();}};
-  ws.onclose=()=>{if(state){toast('Connection lost. Reconnecting...');setTimeout(()=>openWs({type:'join',name:myName,code:state.code}),2000);}else if(!$('err').textContent)$('err').textContent='Could not reach the game server. Try again in a moment.';};
+  if(mode==='poll')return startPoll(first);
+  let opened=false,sock;
+  try{sock=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host);}catch(e){return startPoll(first);}
+  ws=sock;
+  const timer=setTimeout(()=>{if(!opened){sock.onclose=null;try{sock.close();}catch(e){}startPoll(first);}},6000);
+  sock.onopen=()=>{opened=true;clearTimeout(timer);sock.send(JSON.stringify(first));};
+  sock.onmessage=e=>handle(JSON.parse(e.data));
+  sock.onclose=()=>{clearTimeout(timer);if(!opened)startPoll(first);else lost();};
+}
+function post(o){chain=chain.then(()=>fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid,msg:o})})).catch(()=>{});return chain;}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let pollRun=0;
+async function startPoll(first){
+  mode='poll';if(!sid)sid=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  const run=++pollRun;failures=0;
+  await post(first);
+  while(run===pollRun){
+    try{
+      const r=await fetch('/api/poll?sid='+sid+'&t='+Date.now());
+      if(r.status===410){if(state)await post({type:'join',name:myName,code:state.code});else{$('err').textContent='Could not reach the game server. Try again in a moment.';return;}continue;}
+      if(!r.ok)throw new Error('bad');
+      failures=0;(await r.json()).forEach(x=>handle(JSON.parse(x)));
+    }catch(e){
+      if(++failures>6){if(!state)$('err').textContent='Could not reach the game server. Try again in a moment.';else toast('Connection lost. Retrying...');failures=0;}
+      await sleep(1500);
+    }
+  }
 }
 function create(){
   myName=$('name').value.trim().slice(0,20);if(!myName){$('err').textContent='Please type your name first.';return;}
@@ -127,7 +156,7 @@ function join(){
   if(code.length!==5){$('err').textContent='Type the 5-character room code from your DM.';return;}
   $('err').textContent='';openWs({type:'join',name:myName,code});
 }
-const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));};
+const send=o=>{if(mode==='poll')post(o);else if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));};
 const me=()=>state.players.find(p=>p.id===myId);
 const hook=()=>{const h=THEMES[state.theme].hooks;return h[Math.floor(Math.random()*h.length)];};
 function copyCode(){if(navigator.clipboard)navigator.clipboard.writeText(state.code);toast('Room code copied');}

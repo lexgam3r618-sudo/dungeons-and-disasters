@@ -4,8 +4,42 @@ const THEMES=require('./themes.js');
 const FILES={'/':'index.html','/index.html':'index.html','/themes.js':'themes.js','/test':'test.html'};
 process.on('uncaughtException',e=>console.error('Uncaught:',e));
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8'};
+const sessions=new Map();
+function makeConn(sid){
+  const c={sid,readyState:1,queue:[],pending:null,timer:null,last:Date.now(),
+    reply(r,arr){r.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});r.end(JSON.stringify(arr));},
+    send(x){if(x.startsWith('{"type":"state"'))this.queue=this.queue.filter(y=>!y.startsWith('{"type":"state"'));this.queue.push(x);this.flush();},
+    flush(){if(this.pending&&this.queue.length){const r=this.pending;this.pending=null;clearTimeout(this.timer);this.reply(r,this.queue);this.queue=[];}},
+    close(){this.readyState=3;if(this.pending){const r=this.pending;this.pending=null;clearTimeout(this.timer);this.reply(r,[]);}},
+    terminate(){this.close();}};
+  sessions.set(sid,c);return c;
+}
 const server=http.createServer((req,res)=>{
-  const f=FILES[req.url.split('?')[0]];
+  const u=new URL(req.url,'http://localhost'),sid=String(u.searchParams.get('sid')||'').slice(0,40);
+  if(u.pathname==='/api/send'&&req.method==='POST'){
+    let body='';req.on('data',x=>{body+=x;if(body.length>100000)req.destroy();});
+    req.on('end',()=>{
+      let o;try{o=JSON.parse(body);}catch(e){res.writeHead(400);return res.end('bad');}
+      const id=String(o.sid||'').slice(0,40);if(!id){res.writeHead(400);return res.end('bad');}
+      let c=sessions.get(id);if(!c||c.readyState!==1)c=makeConn(id);
+      c.last=Date.now();
+      try{onMessage(c,JSON.stringify(o.msg||{}));}catch(e){console.error(e);}
+      res.writeHead(200,{'Content-Type':'application/json'});res.end('{"ok":true}');
+    });
+    return;
+  }
+  if(u.pathname==='/api/poll'){
+    const c=sessions.get(sid);
+    if(!c||c.readyState!==1){res.writeHead(410);return res.end('gone');}
+    c.last=Date.now();
+    if(c.pending){const old=c.pending;c.pending=null;clearTimeout(c.timer);c.reply(old,[]);}
+    if(c.queue.length){c.reply(res,c.queue);c.queue=[];return;}
+    c.pending=res;
+    c.timer=setTimeout(()=>{if(c.pending===res){c.pending=null;c.reply(res,[]);}},20000);
+    req.on('close',()=>{if(c.pending===res){c.pending=null;clearTimeout(c.timer);}});
+    return;
+  }
+  const f=FILES[u.pathname];
   if(!f){res.writeHead(404);return res.end('Not found');}
   fs.readFile(path.join(__dirname,f),(e,data)=>{
     if(e){res.writeHead(500);return res.end('Error');}
@@ -72,42 +106,45 @@ function handle(room,me,m){
 }
 const fail=(ws,message)=>ws.send(JSON.stringify({type:'error',message}));
 wss.on('error',e=>console.error('wss error:',e));
+function onMessage(ws,raw){
+  let m;try{m=JSON.parse(raw);}catch(e){return;}
+  if(!ws.p){
+    const name=String(m.name||'').trim().slice(0,20);
+    if(!name)return fail(ws,'Please type your name first.');
+    if(m.type==='create'){
+      const code=makeCode();
+      const room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null,last:Date.now()};
+      const p={id:uid(),name,role:'dm',sheet:null,ws};room.players.push(p);rooms.set(code,room);
+      ws.p=p;ws.room=room;glog(room,name+' created the room as DM.');
+      ws.send(JSON.stringify({type:'joined',id:p.id}));pushAll(room);
+    }else if(m.type==='join'){
+      const room=rooms.get(String(m.code||'').toUpperCase());
+      if(!room)return fail(ws,'Room not found. Check the code with your DM.');
+      let p=room.players.find(x=>x.name.toLowerCase()===name.toLowerCase());
+      if(p){if(p.ws&&p.ws!==ws){try{p.ws.p=null;p.ws.close();}catch(e){}}p.ws=ws;glog(room,p.name+' reconnected.');}
+      else{
+        if(room.players.filter(x=>x.role==='player').length>=4)return fail(ws,'This room is full (4 players max).');
+        p={id:uid(),name,role:'player',sheet:{cls:'',hp:10,maxhp:10,ac:10,str:10,dex:10,con:10,int:10,wis:10,cha:10,notes:''},ws};
+        room.players.push(p);glog(room,name+' joined.');
+      }
+      ws.p=p;ws.room=room;
+      ws.send(JSON.stringify({type:'joined',id:p.id}));pushAll(room);
+    }
+  }else{
+    ws.room.last=Date.now();
+    try{handle(ws.room,ws.p,m);}catch(e){console.error(e);}
+  }
+}
+function onClose(ws){if(ws.p&&ws.p.ws===ws){ws.p.ws=null;}}
 wss.on('connection',ws=>{
   console.log('connection opened');
   ws.on('error',e=>console.error('socket error:',e));
   ws.isAlive=true;ws.on('pong',()=>ws.isAlive=true);
-  ws.on('message',raw=>{
-    let m;try{m=JSON.parse(raw);}catch(e){return;}
-    if(!ws.p){
-      const name=String(m.name||'').trim().slice(0,20);
-      if(!name)return fail(ws,'Please type your name first.');
-      if(m.type==='create'){
-        const code=makeCode();
-        const room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null,last:Date.now()};
-        const p={id:uid(),name,role:'dm',sheet:null,ws};room.players.push(p);rooms.set(code,room);
-        ws.p=p;ws.room=room;glog(room,name+' created the room as DM.');
-        ws.send(JSON.stringify({type:'joined',id:p.id}));pushAll(room);
-      }else if(m.type==='join'){
-        const room=rooms.get(String(m.code||'').toUpperCase());
-        if(!room)return fail(ws,'Room not found. Check the code with your DM.');
-        let p=room.players.find(x=>x.name.toLowerCase()===name.toLowerCase());
-        if(p){if(p.ws&&p.ws!==ws){try{p.ws.p=null;p.ws.close();}catch(e){}}p.ws=ws;glog(room,p.name+' reconnected.');}
-        else{
-          if(room.players.filter(x=>x.role==='player').length>=4)return fail(ws,'This room is full (4 players max).');
-          p={id:uid(),name,role:'player',sheet:{cls:'',hp:10,maxhp:10,ac:10,str:10,dex:10,con:10,int:10,wis:10,cha:10,notes:''},ws};
-          room.players.push(p);glog(room,name+' joined.');
-        }
-        ws.p=p;ws.room=room;
-        ws.send(JSON.stringify({type:'joined',id:p.id}));pushAll(room);
-      }
-    }else{
-      ws.room.last=Date.now();
-      try{handle(ws.room,ws.p,m);}catch(e){console.error(e);}
-    }
-  });
-  ws.on('close',()=>{if(ws.p&&ws.p.ws===ws){ws.p.ws=null;}});
+  ws.on('message',raw=>onMessage(ws,raw));
+  ws.on('close',()=>onClose(ws));
 });
 setInterval(()=>{wss.clients.forEach(ws=>{if(!ws.isAlive)return ws.terminate();ws.isAlive=false;ws.ping();});},25000);
 setInterval(()=>{const now=Date.now();rooms.forEach((r,c)=>{if(now-r.last>6*3600*1000&&!r.players.some(p=>p.ws))rooms.delete(c);});},600000);
+setInterval(()=>{const now=Date.now();sessions.forEach((c,id)=>{if(now-c.last>45000){c.close();onClose(c);sessions.delete(id);}});},15000);
 const PORT=process.env.PORT||3000;
 server.listen(PORT,()=>console.log('Dungeons and Disasters running on port '+PORT));
