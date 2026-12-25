@@ -67,7 +67,7 @@ details summary{cursor:pointer;font-weight:700}
   <div class="card" id="wClassCard"><h2>🎭 Choose your class</h2><div class="tg" id="classGridW"></div><p class="hint" id="classInfoW" style="margin-top:8px"></p></div>
   <div class="card"><h2>👥 Who is here</h2><div id="wlist"></div><button id="readyBtn" onclick="send({type:'ready'})"></button><button id="startBtn" class="big" onclick="send({type:'start'})">⚔️ Start adventure</button><p id="wtip" class="hint"></p></div>
  </div>
- <nav id="tabs" style="display:none"><button class="ghost" data-t="map" onclick="showTab('map')">🗺️ Map</button><button class="ghost" data-t="play" onclick="showTab('play')">🎲 Play</button><button class="ghost" data-t="party" onclick="showTab('party')">🧙 Party</button><button class="ghost" data-t="chat" id="chatTab" onclick="showTab('chat')">💬 Chat</button><button class="ghost" data-t="dm" id="dmTab" onclick="showTab('dm')">🛠️ DM tools</button><button class="ghost" data-t="mon" id="monTab" onclick="showTab('mon')">👹 Monsters</button></nav>
+ <nav id="tabs" style="display:none"><button class="ghost" data-t="map" onclick="showTab('map')">🗺️ Map</button><button class="ghost" data-t="play" onclick="showTab('play')">🎲 Play</button><button class="ghost" data-t="party" onclick="showTab('party')">🧙 Party</button><button class="ghost" data-t="chat" id="chatTab" onclick="showTab('chat')">💬 Chat</button><button class="ghost" data-t="dm" id="dmTab" onclick="showTab('dm')">🛠️ DM hub</button></nav>
  <section class="tab" id="t_map" style="display:none">
   <div class="card"><h2>🗺️ World map</h2><p class="hint" id="maphint"></p><div id="map"></div></div>
   <div class="card" id="locinfo"></div>
@@ -106,8 +106,6 @@ details summary{cursor:pointer;font-weight:700}
    <div class="row"><select id="cskill"></select><input id="dc" type="number" value="12" style="max-width:90px" title="DC"><button onclick="callRoll()">Ask</button><button class="ghost" onclick="send({type:'clearcall'})">Clear</button></div></div>
   <div class="card"><h2>👥 Player controls</h2><div id="dmPlayers"></div>
    <button onclick="send({type:'fullheal'})">❤️ Heal everyone fully</button><button class="ghost" id="lockBtn" onclick="send({type:'lock'})"></button><button class="ghost" onclick="if(confirm('Clear the table log?'))send({type:'clearlog'})">🧹 Clear log</button></div>
- </section>
- <section class="tab" id="t_mon" style="display:none">
   <div class="card"><h2>🧪 Monster maker</h2><p class="hint">Only you can see and use this area. Build a monster, add it to the fight, or save it to your bestiary for later.</p>
    <div class="row"><select id="mkIcon" style="max-width:90px"></select><input id="mkName" placeholder="Monster name"></div>
    <div class="row"><input id="mkHp" type="number" placeholder="HP"><input id="mkAc" type="number" placeholder="AC"><input id="mkAtk" type="number" placeholder="Attack bonus"><input id="mkDmg" placeholder="Damage, like 1d6+2"></div>
@@ -135,6 +133,7 @@ const tokKey=code=>'dd_'+code+'_'+myName.toLowerCase();
 const getTok=code=>{try{return localStorage.getItem(tokKey(code))||'';}catch(e){return '';}};
 const setTok=(code,t)=>{try{localStorage.setItem(tokKey(code),t);}catch(e){}};
 const UPDATES=[
+{id:'2026-12-25c',title:'December 25, evening',items:['One DM hub tab with everything for the DM: themes, scenes, roll requests, player controls, the monster maker, the bestiary and fight controls.','The DM can open the hub while waiting in the lobby, before starting the adventure.']},
 {id:'2026-12-25b',title:'December 25, later',items:['New Monsters area for the DM: build your own monsters with an icon, health, armor, attack and damage, and save them to a bestiary.','New Battle board shows every player\'s health and which monsters they are fighting.','The DM can assign each monster to a player and roll its attack and damage in one tap.','Chat was rebuilt: message bubbles, times, whisper labels and an unread count on the Chat tab.']},
 {id:'2026-12-25',title:'December 25',items:['Pick a class: Barbarian, Bard, Cleric, Druid, Fighter, Mage, Monk, Paladin, Ranger, Rogue, Sorcerer, Warlock or Wizard. It fills in your health, armor and abilities.','New DM enemy system: add enemies by type or build your own, hide them until you reveal them, and see armor class.','New DM controls: remove players, heal everyone, lock the room, set whose turn it is, clear the log and roll as an enemy.','This update log, with a Got it button.']},
 {id:'2026-12-24',title:'December 24',items:['Lobby with room code, invite link and ready buttons.','Backup connection mode for networks that block the normal one.','Seats are protected so nobody can take another player\'s name.']},
@@ -420,7 +419,7 @@ function render(){
   r.setProperty('--bg',t.bg);r.setProperty('--panel',t.panel);r.setProperty('--accent',t.accent);
   const dm=me().role==='dm';
   $('rcode').textContent=state.code;$('tname').textContent=t.n;$('tname').style.display=dm?'none':'inline';$('themeSel').style.display=dm?'inline-block':'none';$('themeSel').value=state.theme;
-  $('scene').textContent=state.scene;$('dmTab').style.display=dm?'inline-block':'none';$('monTab').style.display=dm?'inline-block':'none';
+  $('scene').textContent=state.scene;$('dmTab').style.display=dm?'inline-block':'none';
   $('sheetPanel').style.display=dm?'none':'block';
   $('secretL').style.display=dm?'block':'none';$('initBtn').style.display=dm?'none':'inline-block';
   $('themeinfo').textContent='Suggested classes: '+t.classes.join(', ');
@@ -449,8 +448,8 @@ function render(){
   if(!dm&&sheetBuilt){const s=me().sheet,f=$('f_hp');if(f&&document.activeElement!==f)f.value=s.hp;}
   if(!dm&&$('cl'))$('cl').innerHTML=t.classes.map(c=>`<option value="${esc(c)}">`).join('');
   const w=!state.started;
-  $('waiting').style.display=w?'block':'none';$('tabs').style.display=w?'none':'flex';
-  if(w){document.querySelectorAll('.tab').forEach(e=>e.style.display='none');renderWaiting();}
+  $('waiting').style.display=w?'block':'none';$('tabs').style.display=(w&&!dm)?'none':'flex';
+  if(w){if(!dm)document.querySelectorAll('.tab').forEach(e=>e.style.display='none');renderWaiting();if(dm&&wasWaiting===null)showTab('dm');}
   else if(wasWaiting!==false){showTab('map');}
   wasWaiting=w;
 }
