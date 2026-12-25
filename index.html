@@ -54,6 +54,7 @@ details summary{cursor:pointer;font-weight:700}
   <div class="card"><h2>⚔️ I am a Player</h2><p class="hint">Your DM gave you a 5-character code? Type it here.</p><input id="code" placeholder="ROOM CODE" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.3em"><button class="big" onclick="join()">Join lobby</button></div>
  </div>
  <p id="err" style="color:#ff8a8a;text-align:center"></p>
+ <div style="text-align:center"><p class="hint" id="modeNote"></p><button class="ghost" id="modeBtn" onclick="toggleMode()"></button></div>
  <details class="card"><summary>How does this work?</summary>
   <ol><li>The DM (the storyteller) creates a lobby and shares the code or invite link.</li><li>Up to 4 players join and press the ready button.</li><li>The DM picks a theme and presses Start adventure.</li><li>Everyone rolls dice, chats and fights monsters together.</li></ol>
   <p class="hint">If you refresh or lose connection, join again with the same name and code from the same browser to get your seat back.</p></details>
@@ -114,9 +115,16 @@ const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
 const tokKey=code=>'dd_'+code+'_'+myName.toLowerCase();
 const getTok=code=>{try{return localStorage.getItem(tokKey(code))||'';}catch(e){return '';}};
 const setTok=(code,t)=>{try{localStorage.setItem(tokKey(code),t);}catch(e){}};
-const qRoom=new URLSearchParams(location.search).get('room');if(qRoom)$('code').value=qRoom.toUpperCase().slice(0,5);
+const qs=new URLSearchParams(location.search);
+const qRoom=qs.get('room');if(qRoom)$('code').value=qRoom.toUpperCase().slice(0,5);
+const ONPAGES=/github\.io$/.test(location.hostname);
+const FORCE=qs.get('mode')==='mqtt'||ONPAGES;
+$('modeNote').textContent=FORCE?'Backup mode is on. The DM must keep this tab open for the whole game. It uses a free public relay, so keep private details out of chat.':'';
+$('modeBtn').textContent=FORCE?'Switch back to the normal connection':'Trouble connecting? Try backup mode';
+if(ONPAGES)$('modeBtn').style.display='none';
+function toggleMode(){const q=new URLSearchParams(location.search);if(FORCE)q.delete('mode');else q.set('mode','mqtt');location.search=q.toString();}
 function showGame(){$('lobby').style.display='none';$('game').style.display='block';$('hdr').style.display='block';}
-let mode='ws',sid='',chain=Promise.resolve(),failures=0;
+let mode=FORCE?'mqtt':'ws',sid='',chain=Promise.resolve(),failures=0;
 function handle(m){
   if(m.type==='error'){busy=false;$('err').textContent=m.message;if(state)toast(m.message);}
   if(m.type==='joined'){busy=false;myId=m.id;if(m.token&&m.code)setTok(m.code,m.token);if($('lobby').style.display!=='none')showGame();}
@@ -155,23 +163,81 @@ async function startPoll(first){
     }
   }
 }
+const MQ_URLS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+let mq=null,hostEng=null,base='',joinTimer=null;
+const myCid='c'+Math.random().toString(36).slice(2,10);
+const makeCode=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join('');};
+function loadScript(urls,ok,bad){let i=0;const next=()=>{if(i>=urls.length)return bad();const s=document.createElement('script');s.src=urls[i++];s.onload=ok;s.onerror=()=>{s.remove();next();};document.head.appendChild(s);};next();}
+function mqFail(msg){busy=false;$('err').textContent=msg||'The backup connection could not start. Check your internet and try again.';}
+const mqSend=o=>{if(mq)mq.publish(base+'/host',JSON.stringify({cid:myCid,raw:JSON.stringify(o)}));};
+function mqMsg(topic,payload){
+  const s=payload.toString();
+  if(topic===base+'/host'){if(hostEng){try{const o=JSON.parse(s);hostEng.message(o.cid,o.raw);}catch(e){}}}
+  else{try{handle(JSON.parse(s));}catch(e){}}
+}
+function mqSetup(ready){
+  loadScript(['https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js','https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js'],()=>{
+    let i=0;
+    const tryNext=()=>{
+      if(i>=MQ_URLS.length)return mqFail();
+      const url=MQ_URLS[i++];let ok=false,moved=false;
+      const c=mqtt.connect(url,{clientId:'dd_'+myCid+'_'+i,clean:true,connectTimeout:7000,reconnectPeriod:0,will:{topic:base+'/host',payload:JSON.stringify({cid:myCid,raw:'{"type":"bye"}'}),qos:0}});
+      const skip=()=>{if(ok||moved)return;moved=true;try{c.end(true);}catch(e){}tryNext();};
+      setTimeout(skip,9000);
+      c.on('error',skip);
+      c.on('connect',()=>{
+        if(ok){mq.subscribe(base+(hostEng?'/host':'/to/'+myCid));if(!hostEng&&state)mqSend({type:'join',name:myName,code:state.code,token:getTok(state.code)});return;}
+        if(moved)return;
+        ok=true;mq=c;c.options.reconnectPeriod=3000;c.on('message',mqMsg);ready(c);
+      });
+      c.on('close',()=>{if(ok&&state)toast('Connection lost. Reconnecting...');});
+    };
+    tryNext();
+  },()=>mqFail('Could not load the backup connection library.'));
+}
+function mqCreate(){
+  const code=makeCode();base='dd1/'+code;
+  mqSetup(c=>{
+    c.subscribe(base+'/host');
+    loadScript(['engine.js','https://cdn.jsdelivr.net/gh/lexgam3r618-sudo/dungeons-and-disasters@main/engine.js'],()=>{
+      hostEng=createHost(code,(cid,s)=>c.publish(base+'/to/'+cid,s));
+      hostEng.setLocal(s=>handle(JSON.parse(s)));
+      hostEng.local(JSON.stringify({type:'create',name:myName}));
+    },()=>mqFail('Could not load the game engine.'));
+  });
+}
+function mqJoin(code){
+  base='dd1/'+code;
+  mqSetup(c=>{
+    c.subscribe(base+'/to/'+myCid,()=>{
+      mqSend({type:'join',name:myName,code,token:getTok(code)});
+      clearTimeout(joinTimer);joinTimer=setTimeout(()=>{if(!state)mqFail('Room not found, or the DM is offline.');},8000);
+    });
+  });
+}
 function create(){
   if(busy)return;
   myName=$('name').value.trim().slice(0,20);if(!myName){$('err').textContent='Please type your name first.';return;}
-  busy=true;$('err').textContent='';openWs({type:'create',name:myName});
+  busy=true;$('err').textContent='';
+  if(FORCE)mqCreate();else openWs({type:'create',name:myName});
 }
 function join(){
   if(busy)return;
   myName=$('name').value.trim().slice(0,20);const code=$('code').value.trim().toUpperCase();
   if(!myName){$('err').textContent='Please type your name first.';return;}
   if(code.length!==5){$('err').textContent='Type the 5-character room code from your DM.';return;}
-  busy=true;$('err').textContent='';openWs({type:'join',name:myName,code,token:getTok(code)});
+  busy=true;$('err').textContent='';
+  if(FORCE)mqJoin(code);else openWs({type:'join',name:myName,code,token:getTok(code)});
 }
-const send=o=>{if(mode==='poll')post(o);else if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));};
+const send=o=>{
+  if(mode==='mqtt'){if(hostEng)hostEng.local(JSON.stringify(o));else mqSend(o);}
+  else if(mode==='poll')post(o);
+  else if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));
+};
 const me=()=>state.players.find(p=>p.id===myId);
 const hook=()=>{const h=THEMES[state.theme].hooks;return h[Math.floor(Math.random()*h.length)];};
 function copyCode(){if(navigator.clipboard)navigator.clipboard.writeText(state.code);toast('Room code copied');}
-function copyLink(){if(navigator.clipboard)navigator.clipboard.writeText(location.origin+'/?room='+state.code);toast('Invite link copied');}
+function copyLink(){if(navigator.clipboard)navigator.clipboard.writeText(location.origin+location.pathname+'?room='+state.code+(FORCE&&!ONPAGES?'&mode=mqtt':''));toast('Invite link copied');}
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',2800);}
 function showTab(t){document.querySelectorAll('.tab').forEach(e=>e.style.display=e.id==='t_'+t?'block':'none');document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));}
 function chatSend(){const v=$('chat').value.trim();if(v){send({type:'chat',text:v,to:$('chatTo').value||null,ic:$('chatIC').checked});$('chat').value='';}}
