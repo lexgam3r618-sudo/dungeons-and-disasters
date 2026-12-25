@@ -63,6 +63,7 @@ details summary{cursor:pointer;font-weight:700}
  <div id="waiting" style="display:none">
   <div class="card" style="text-align:center"><h2>🏰 Lobby</h2><p class="hint">Share this code with your friends</p><div class="code" id="wcode" style="font-size:2rem;display:inline-block"></div>
    <div><button onclick="copyCode()">Copy code</button><button class="ghost" onclick="copyLink()">Copy invite link</button></div><p id="wcount" class="hint"></p></div>
+  <div class="card" id="wClassCard"><h2>🎭 Choose your class</h2><div class="tg" id="classGridW"></div><p class="hint" id="classInfoW" style="margin-top:8px"></p></div>
   <div class="card"><h2>👥 Who is here</h2><div id="wlist"></div><button id="readyBtn" onclick="send({type:'ready'})"></button><button id="startBtn" class="big" onclick="send({type:'start'})">⚔️ Start adventure</button><p id="wtip" class="hint"></p></div>
  </div>
  <nav id="tabs" style="display:none"><button class="ghost" data-t="map" onclick="showTab('map')">🗺️ Map</button><button class="ghost" data-t="play" onclick="showTab('play')">🎲 Play</button><button class="ghost" data-t="party" onclick="showTab('party')">🧙 Party</button><button class="ghost" data-t="chat" onclick="showTab('chat')">💬 Chat</button><button class="ghost" data-t="dm" id="dmTab" onclick="showTab('dm')">🛠️ DM tools</button></nav>
@@ -79,6 +80,7 @@ details summary{cursor:pointer;font-weight:700}
    <div style="flex:1"><label class="l">Bonus</label><input id="mod" type="number" value="0"></div>
    <div style="flex:2"><label class="l">d20 mode</label><select id="mode"><option value="normal">Normal</option><option value="adv">Advantage (better of 2)</option><option value="dis">Disadvantage (worse of 2)</option></select></div></div>
    <div class="row" id="dieBtns"></div>
+   <div id="rollAsBox" style="display:none"><label class="l">Roll as (optional, for example an enemy name)</label><input id="rollAs" placeholder="Goblin"></div>
    <label id="secretL" style="display:none"><input type="checkbox" id="secret" style="width:auto"> Secret roll (only the DM sees it)</label>
    <h3>Skill check</h3><p class="hint">Rolls a d20 and adds your ability bonus for you.</p>
    <div class="row"><select id="skill"></select><button onclick="rollSkill()">Roll check</button><button id="initBtn" class="ghost" onclick="send({type:'init'})">Roll initiative</button></div></div>
@@ -86,7 +88,7 @@ details summary{cursor:pointer;font-weight:700}
  </section>
  <section class="tab" id="t_party" style="display:none">
   <div class="card"><h2>👥 Party</h2><div id="party"></div></div>
-  <div class="card" id="sheetPanel"><h2>📝 My character</h2><p class="hint">Fill this in, then press Save.</p><div id="sheet"></div><button onclick="saveSheet()">Save character</button></div>
+  <div class="card" id="sheetPanel"><h2>📝 My character</h2><p class="hint">Pick a class to fill in your numbers, change anything you like, then press Save.</p><div class="tg" id="classGridP"></div><p class="hint" id="classInfoP" style="margin:8px 0"></p><div id="sheet"></div><button onclick="saveSheet()">Save character</button></div>
  </section>
  <section class="tab" id="t_chat" style="display:none">
   <div class="card"><h2>💬 Chat</h2><p class="hint">Send to everyone, or whisper to one person.</p><div id="chatlog"></div>
@@ -99,9 +101,17 @@ details summary{cursor:pointer;font-weight:700}
    <button onclick="send({type:'scene',text:sceneIn.value})">Show to players</button><button class="ghost" onclick="sceneIn.value=hook()">Give me an idea</button></div>
   <div class="card"><h2>📣 Ask for a roll</h2><p class="hint">Every player gets a button. They roll and see if they beat your number (the DC).</p>
    <div class="row"><select id="cskill"></select><input id="dc" type="number" value="12" style="max-width:90px" title="DC"><button onclick="callRoll()">Ask</button><button class="ghost" onclick="send({type:'clearcall'})">Clear</button></div></div>
-  <div class="card"><h2>👹 Add a monster</h2><div class="row"><input id="foeN" placeholder="Monster name"><input id="foeH" type="number" placeholder="HP" style="max-width:90px"><button onclick="addFoe()">Add to combat</button></div></div>
+  <div class="card"><h2>👹 Add enemies</h2><p class="hint">Only you can add enemies. Tap a type to add one, or build your own below.</p>
+   <div class="row" id="archBtns"></div>
+   <div class="row"><input id="foeN" placeholder="Enemy name (optional)"><input id="foeH" type="number" placeholder="HP" style="max-width:80px"><input id="foeA" type="number" placeholder="AC" style="max-width:80px"></div>
+   <label><input type="checkbox" id="foeHide" style="width:auto"> Hidden until I reveal it</label>
+   <div><button onclick="addCustomFoe()">Add custom enemy</button></div></div>
+  <div class="card"><h2>⚔️ Fight controls</h2><div id="dmCombat"></div></div>
+  <div class="card"><h2>👥 Player controls</h2><div id="dmPlayers"></div>
+   <button onclick="send({type:'fullheal'})">❤️ Heal everyone fully</button><button class="ghost" id="lockBtn" onclick="send({type:'lock'})"></button><button class="ghost" onclick="if(confirm('Clear the table log?'))send({type:'clearlog'})">🧹 Clear log</button></div>
  </section>
 </div></div>
+<div id="updates" style="display:none;position:fixed;inset:0;background:#000c;z-index:30;align-items:center;justify-content:center;padding:16px"><div class="card" style="max-width:520px;max-height:85vh;overflow:auto;margin:0"><h2>📰 What is new</h2><div id="updList"></div><button class="big" onclick="dismissUpdates()">Got it</button></div></div>
 <div id="toast"></div>
 <div id="dice"><div id="dnum"></div><div id="dlbl"></div></div>
 <script>
@@ -115,6 +125,45 @@ const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
 const tokKey=code=>'dd_'+code+'_'+myName.toLowerCase();
 const getTok=code=>{try{return localStorage.getItem(tokKey(code))||'';}catch(e){return '';}};
 const setTok=(code,t)=>{try{localStorage.setItem(tokKey(code),t);}catch(e){}};
+const UPDATES=[
+{id:'2026-12-25',title:'December 25',items:['Pick a class: Barbarian, Bard, Cleric, Druid, Fighter, Mage, Monk, Paladin, Ranger, Rogue, Sorcerer, Warlock or Wizard. It fills in your health, armor and abilities.','New DM enemy system: add enemies by type or build your own, hide them until you reveal them, and see armor class.','New DM controls: remove players, heal everyone, lock the room, set whose turn it is, clear the log and roll as an enemy.','This update log, with a Got it button.']},
+{id:'2026-12-24',title:'December 24',items:['Lobby with room code, invite link and ready buttons.','Backup connection mode for networks that block the normal one.','Seats are protected so nobody can take another player\'s name.']},
+{id:'2026-12-22',title:'December 22',items:['New look, tabs and a themed world map for every theme.','The DM taps a place on the map to move the whole party.']}];
+const UPD_KEY='dd_seen_update';
+function showUpdates(){let s='';try{s=localStorage.getItem(UPD_KEY)||'';}catch(e){}if(s===UPDATES[0].id)return;$('updList').innerHTML=UPDATES.map(u=>`<h3>${u.title}</h3><ul>${u.items.map(i=>`<li>${i}</li>`).join('')}</ul>`).join('');$('updates').style.display='flex';}
+function dismissUpdates(){try{localStorage.setItem(UPD_KEY,UPDATES[0].id);}catch(e){}$('updates').style.display='none';}
+showUpdates();
+const CLASSES={
+Barbarian:{i:'🪓',hp:14,ac:13,s:[16,13,16,8,10,8],b:'A raging brute with lots of health.'},
+Bard:{i:'🎻',hp:9,ac:12,s:[8,14,12,12,10,16],b:'Charming support who casts spells and inspires friends.'},
+Cleric:{i:'✨',hp:10,ac:14,s:[12,10,14,10,16,10],b:'A healer with divine power.'},
+Druid:{i:'🌿',hp:9,ac:12,s:[8,12,14,12,16,10],b:'Nature magic and animal shapes.'},
+Fighter:{i:'⚔️',hp:12,ac:16,s:[16,12,15,10,10,8],b:'Skilled with every weapon and armor.'},
+Mage:{i:'🧙',hp:7,ac:11,s:[8,14,12,16,12,10],b:'A fragile spellcaster with big arcane power.'},
+Monk:{i:'🥋',hp:10,ac:15,s:[10,16,12,10,15,8],b:'A fast martial artist.'},
+Paladin:{i:'🛡️',hp:12,ac:17,s:[16,8,14,8,10,15],b:'A holy knight in heavy armor.'},
+Ranger:{i:'🏹',hp:11,ac:14,s:[11,16,13,10,14,8],b:'A tracker and archer.'},
+Rogue:{i:'🗡️',hp:9,ac:14,s:[8,16,12,12,10,14],b:'Sneaky, quick and precise.'},
+Sorcerer:{i:'🔥',hp:8,ac:12,s:[8,14,14,10,10,16],b:'Raw magic in the blood.'},
+Warlock:{i:'👁️',hp:9,ac:12,s:[8,14,14,10,10,16],b:'Power from a mysterious patron.'},
+Wizard:{i:'🔮',hp:7,ac:12,s:[8,14,13,16,12,10],b:'A learned spellcaster with a spellbook.'}};
+const ARCH=[['Minion',8,11],['Soldier',18,13],['Brute',35,12],['Caster',22,12],['Elite',60,15],['Boss',120,17]];
+const STATK=['str','dex','con','int','wis','cha'];
+function pickClass(n){
+  const c=CLASSES[n],sh=me().sheet,s={cls:n,hp:c.hp,maxhp:c.hp,ac:c.ac,notes:sh.notes||''};
+  STATK.forEach((k,i)=>s[k]=c.s[i]);
+  send({type:'sheet',sheet:s});
+  ['cls','hp','maxhp','ac',...STATK].forEach(k=>{const e=$('f_'+k);if(e)e.value=s[k];});
+  toast('Class chosen: '+n);
+}
+function renderClasses(){
+  const sh=me().sheet||{},html=Object.entries(CLASSES).map(([n,c])=>`<button class="ghost ${sh.cls===n?'on':''}" title="${esc(c.b)}" onclick="pickClass('${n}')">${c.i} ${n}</button>`).join('');
+  const info=CLASSES[sh.cls]?CLASSES[sh.cls].b:'Tap a class. You can still change the numbers by hand.';
+  $('classGridW').innerHTML=html;$('classGridP').innerHTML=html;$('classInfoW').textContent=info;$('classInfoP').textContent=info;
+}
+function addArch(i){send({type:'addfoe',name:$('foeN').value||ARCH[i][0],hp:ARCH[i][1],ac:ARCH[i][2],hidden:$('foeHide').checked});$('foeN').value='';}
+function addCustomFoe(){send({type:'addfoe',name:$('foeN').value||'Monster',hp:+$('foeH').value||10,ac:+$('foeA').value||10,hidden:$('foeHide').checked});$('foeN').value='';}
+function kickP(id){const p=state.players.find(x=>x.id===id);if(p&&confirm('Remove '+p.name+' from the room?'))send({type:'kick',id});}
 const qs=new URLSearchParams(location.search);
 const qRoom=qs.get('room');if(qRoom)$('code').value=qRoom.toUpperCase().slice(0,5);
 const ONPAGES=/github\.io$/.test(location.hostname);
@@ -128,6 +177,7 @@ let mode=FORCE?'mqtt':'ws',sid='',chain=Promise.resolve(),failures=0;
 function handle(m){
   if(m.type==='error'){busy=false;$('err').textContent=m.message;if(state)toast(m.message);}
   if(m.type==='joined'){busy=false;myId=m.id;if(m.token&&m.code)setTok(m.code,m.token);if($('lobby').style.display!=='none')showGame();}
+  if(m.type==='kicked'){alert('The DM removed you from the room.');location.href=location.pathname;}
   if(m.type==='state'){state=m.state;render();}
 }
 function lost(){
@@ -252,13 +302,13 @@ function renderChat(){
 const SKILLS=[['Athletics','str'],['Acrobatics','dex'],['Sleight of Hand','dex'],['Stealth','dex'],['Arcana','int'],['History','int'],['Investigation','int'],['Nature','int'],['Religion','int'],['Animal Handling','wis'],['Insight','wis'],['Medicine','wis'],['Perception','wis'],['Survival','wis'],['Deception','cha'],['Intimidation','cha'],['Performance','cha'],['Persuasion','cha'],['Strength save','str'],['Dexterity save','dex'],['Constitution save','con'],['Wisdom save','wis']];
 ['skill','cskill'].forEach(id=>SKILLS.forEach((s,i)=>$(id).add(new Option(s[0]+' ('+s[1].toUpperCase()+')',i))));
 $('dieBtns').innerHTML=[4,6,8,10,12,20,100].map(n=>`<button onclick="rollDie(${n})">d${n}</button>`).join('');
+$('archBtns').innerHTML=ARCH.map((a,i)=>`<button onclick="addArch(${i})">${a[0]} <small>(${a[1]} HP, AC ${a[2]})</small></button>`).join('');
 $('themeSel').innerHTML=Object.entries(THEMES).map(([k,t])=>`<option value="${k}">${t.n}</option>`).join('');
 $('themeGrid').innerHTML=Object.entries(THEMES).map(([k,t])=>`<button class="ghost" id="th_${k}" onclick="send({type:'theme',theme:'${k}'})">${t.n}</button>`).join('');
-function rollDie(n){send({type:'roll',count:+$('cnt').value,sides:n,mod:+$('mod').value,mode:$('mode').value,secret:$('secret').checked});}
+function rollDie(n){send({type:'roll',count:+$('cnt').value,sides:n,mod:+$('mod').value,mode:$('mode').value,secret:$('secret').checked,label:me().role==='dm'?$('rollAs').value:''});}
 function rollSkill(){const s=SKILLS[$('skill').value];send({type:'roll',stat:s[1],label:s[0],mode:$('mode').value,secret:$('secret').checked});}
 function callRoll(){const s=SKILLS[$('cskill').value];send({type:'call',label:s[0],stat:s[1],dc:+$('dc').value});toast('Roll requested');}
 function answerCall(){const c=state.call;send({type:'roll',stat:c.stat,label:c.label,mode:$('mode').value,answerCall:true});}
-function addFoe(){send({type:'addfoe',name:$('foeN').value,hp:+$('foeH').value});$('foeN').value='';}
 let seen=null,dtimer=null;
 function animate(r){
   const o=$('dice'),n=$('dnum'),l=$('dlbl');clearInterval(dtimer);
@@ -271,8 +321,19 @@ function animate(r){
 function renderCall(){const c=state.call,dm=me().role==='dm',el=$('callbar');if(!c){el.style.display='none';return;}el.style.display='block';
   const done=c.done.map(id=>(state.players.find(p=>p.id===id)||{}).name).filter(Boolean);
   el.innerHTML=`<h2>📣 The DM asks for ${esc(c.label)}</h2><p>Beat <b>${c.dc}</b> to succeed (${c.stat.toUpperCase()} check).</p>`+(dm?`Rolled so far: ${esc(done.join(', ')||'nobody yet')}`:(c.done.includes(myId)?'You already rolled.':`<button class="big" onclick="answerCall()">🎲 Roll it</button>`));}
-function renderCombat(){const c=state.combat,dm=me().role==='dm';$('combatP').style.display=c?'block':'none';if(!c)return;
-  $('combat').innerHTML=`<b>Round ${c.round}</b>`+c.list.map((x,i)=>`<div class="pc ${i===c.turn?'turn':''}">${i===c.turn?'▶ ':''}<b>${esc(x.name)}</b> (init ${x.init})${x.foe?` HP ${x.hp}/${x.maxhp}`:''}`+(dm?(x.foe?[-5,-1,1,5].map(d=>` <button class="mini" onclick="send({type:'foehp',id:'${x.id}',delta:${d}})">${d>0?'+':''}${d}</button>`).join(''):'')+` <button class="mini ghost" onclick="send({type:'remove',id:'${x.id}'})">✕</button>`:'')+`</div>`).join('')+(dm?`<button onclick="send({type:'next'})">Next turn</button><button class="ghost" onclick="send({type:'endcombat'})">End combat</button>`:'');}
+function combatHtml(c,dm){
+  return `<b>Round ${c.round}</b>`+c.list.map((x,i)=>`<div class="pc ${i===c.turn?'turn':''}">${i===c.turn?'▶ ':''}<b>${esc(x.name)}</b> (init ${x.init})${x.foe?` HP ${x.hp}/${x.maxhp}${dm&&x.ac?' AC '+x.ac:''}${x.hidden?' 🙈 hidden':''}`:''}`+(dm?(x.foe?[-5,-1,1,5].map(d=>` <button class="mini" onclick="send({type:'foehp',id:'${x.id}',delta:${d}})">${d>0?'+':''}${d}</button>`).join('')+` <button class="mini ghost" onclick="send({type:'foereveal',id:'${x.id}'})">${x.hidden?'Reveal':'Hide'}</button>`:'')+` <button class="mini ghost" onclick="send({type:'setturn',id:'${x.id}'})">Their turn</button> <button class="mini ghost" onclick="send({type:'remove',id:'${x.id}'})">✕</button>`:'')+`</div>`).join('')+(dm?`<button onclick="send({type:'next'})">Next turn</button><button class="ghost" onclick="send({type:'endcombat'})">End combat</button>`:'');
+}
+function renderCombat(){
+  const c=state.combat,dm=me().role==='dm';$('combatP').style.display=c?'block':'none';
+  if(!c){$('dmCombat').innerHTML='<p class="hint">No fight yet. Add an enemy above to begin.</p>';return;}
+  const html=combatHtml(c,dm);$('combat').innerHTML=html;$('dmCombat').innerHTML=html;
+}
+function renderDmPlayers(){
+  const pl=state.players.filter(p=>p.role==='player');
+  $('dmPlayers').innerHTML=pl.length?pl.map(p=>`<div class="pc"><b>${esc(p.name)}</b> - ${esc(p.sheet.cls||'no class')} · HP ${p.sheet.hp}/${p.sheet.maxhp}<br>`+[-5,-1,1,5].map(d=>`<button class="mini" onclick="send({type:'hp',id:'${p.id}',hp:${p.sheet.hp+d}})">${d>0?'+':''}${d} HP</button>`).join(' ')+` <button class="mini ghost" onclick="kickP('${p.id}')">Remove</button></div>`).join(''):'<p class="hint">No players yet.</p>';
+  $('lockBtn').textContent=state.locked?'🔒 Room locked (tap to unlock)':'🔓 Lock room so nobody new can join';
+}
 function saveSheet(){const s={};['cls','hp','maxhp','ac','str','dex','con','int','wis','cha','notes'].forEach(k=>s[k]=$('f_'+k).value);send({type:'sheet',sheet:s});toast('Character saved');}
 let selLoc=null;
 function pickLoc(i){selLoc=i;if(me().role==='dm'&&i!==state.loc)send({type:'move',loc:i});else renderMap();}
@@ -293,7 +354,7 @@ function renderMap(){
 function renderWaiting(){
   const dm=me().role==='dm',pl=state.players;
   $('wcode').textContent=state.code;
-  $('wlist').innerHTML=pl.map(p=>`<div class="pc">${p.role==='dm'?'👑 ':''}<b>${esc(p.name)}</b> ${p.role==='dm'?'(Dungeon Master)':(p.ready?'✅ Ready':'⏳ Not ready')}</div>`).join('');
+  $('wlist').innerHTML=pl.map(p=>`<div class="pc">${p.role==='dm'?'👑 ':''}<b>${esc(p.name)}</b> ${p.role==='dm'?'(Dungeon Master)':esc((p.sheet&&p.sheet.cls?p.sheet.cls+' - ':''))+(p.ready?'✅ Ready':'⏳ Not ready')}</div>`).join('');
   $('wcount').textContent=pl.filter(p=>p.role==='player').length+' of 4 players joined';
   $('readyBtn').style.display=dm?'none':'inline-block';
   $('readyBtn').textContent=me().ready?'Not ready yet':'I am ready';
@@ -315,7 +376,8 @@ function render(){
   if(lastKey&&key!==lastKey&&state.theme===lastTheme)toast('📍 The party arrives at '+t.map.locs[state.loc][1]);
   lastKey=key;lastTheme=state.theme;
   if(!seen)seen=new Set(state.log.map(l=>l.id));else{const fr=state.log.filter(l=>l.r&&!seen.has(l.id));if(fr.length)animate(fr[fr.length-1].r);state.log.forEach(l=>seen.add(l.id));}
-  renderMap();renderCall();renderCombat();renderChat();
+  $('rollAsBox').style.display=dm?'block':'none';$('wClassCard').style.display=dm?'none':'block';
+  renderMap();renderCall();renderCombat();renderChat();if(!dm)renderClasses();else renderDmPlayers();
   const lg=$('log'),atBottom=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-30;
   lg.innerHTML=state.log.map(l=>`<div class="${l.kind}">${esc(l.text)}</div>`).join('');
   if(atBottom)lg.scrollTop=lg.scrollHeight;

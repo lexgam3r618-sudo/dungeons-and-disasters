@@ -6,7 +6,8 @@ function createHost(code,sendTo){
   const mod=v=>Math.floor(((parseInt(v)||10)-10)/2);
   const d=n=>1+Math.floor(Math.random()*n);
   function glog(text,kind='sys',extra={}){room.log.push({id:uid(),text,kind,t:Date.now(),...extra});if(room.log.length>200)room.log.shift();}
-  function viewFor(p){return {code:room.code,theme:room.theme,loc:room.loc,scene:room.scene,call:room.call,combat:room.combat,started:room.started,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,ready:!!x.ready,sheet:x.sheet}))};}
+  function viewCombat(p){const c=room.combat;if(!c)return null;if(p.role==='dm')return c;const cur=c.list[c.turn],list=c.list.filter(x=>!x.hidden).map(x=>({id:x.id,name:x.name,init:x.init,foe:x.foe,hp:x.hp,maxhp:x.maxhp}));return {round:c.round,turn:list.findIndex(x=>cur&&x.id===cur.id),list};}
+  function viewFor(p){return {code:room.code,theme:room.theme,loc:room.loc,scene:room.scene,call:room.call,combat:viewCombat(p),started:room.started,locked:!!room.locked,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,ready:!!x.ready,sheet:x.sheet}))};}
   function pushAll(){room.players.forEach(p=>{if(p.ws&&p.ws.readyState===1)p.ws.send(JSON.stringify({type:'state',state:viewFor(p)}));});}
   function sortCombat(c){const cur=c.list[c.turn];c.list.sort((a,b)=>b.init-a.init);c.turn=Math.max(0,c.list.indexOf(cur));}
   function handle(me,m){
@@ -51,8 +52,17 @@ function createHost(code,sendTo){
     }
     else if(m.type==='addfoe'&&dm){
       if(!room.combat)room.combat={round:1,turn:0,list:[]};
-      const hp=Math.max(1,parseInt(m.hp)||10);
-      room.combat.list.push({id:uid(),name:String(m.name||'Monster').slice(0,24),init:parseInt(m.init)||d(20),foe:true,hp,maxhp:hp});sortCombat(room.combat);}
+      const hp=Math.max(1,Math.min(999,parseInt(m.hp)||10)),ac=Math.max(0,Math.min(40,parseInt(m.ac)||10));
+      let base=String(m.name||'Monster').trim().slice(0,22)||'Monster',nm=base,k=1;
+      while(room.combat.list.some(x=>x.name===nm)){k++;nm=base+' '+k;}
+      room.combat.list.push({id:uid(),name:nm,init:parseInt(m.init)||d(20),foe:true,hp,maxhp:hp,ac,hidden:!!m.hidden});sortCombat(room.combat);
+      if(!m.hidden)glog('A new enemy appears: '+nm+'!');}
+    else if(m.type==='foereveal'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){f.hidden=!f.hidden;if(!f.hidden)glog(f.name+' is revealed!');}}
+    else if(m.type==='setturn'&&dm&&room.combat){const i=room.combat.list.findIndex(x=>x.id===m.id);if(i>=0){room.combat.turn=i;glog("It is "+room.combat.list[i].name+"'s turn.");}}
+    else if(m.type==='kick'&&dm){const p=room.players.find(x=>x.id===m.id&&x.role!=='dm');if(p){if(p.ws){try{p.ws.send(JSON.stringify({type:'kicked'}));p.ws.p=null;p.ws.close();}catch(e){}}room.players=room.players.filter(x=>x!==p);if(room.combat)room.combat.list=room.combat.list.filter(x=>x.id!==p.id);glog(p.name+' was removed by the DM.');}}
+    else if(m.type==='fullheal'&&dm){room.players.forEach(p=>{if(p.sheet)p.sheet.hp=p.sheet.maxhp;});glog('The DM fully heals the party.');}
+    else if(m.type==='lock'&&dm){room.locked=!room.locked;glog(room.locked?'The DM locked the room.':'The DM unlocked the room.');}
+    else if(m.type==='clearlog'&&dm){room.log=[];glog('The DM cleared the log.');}
     else if(m.type==='foehp'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){f.hp=Math.max(0,Math.min(f.maxhp,f.hp+(parseInt(m.delta)||0)));if(f.hp===0)glog(f.name+' is down!');}}
     else if(m.type==='remove'&&dm&&room.combat){const i=room.combat.list.findIndex(x=>x.id===m.id);if(i>=0){room.combat.list.splice(i,1);if(room.combat.turn>=room.combat.list.length)room.combat.turn=0;}}
     else if(m.type==='next'&&dm&&room.combat&&room.combat.list.length){const c=room.combat;c.turn++;if(c.turn>=c.list.length){c.turn=0;c.round++;}glog(`Round ${c.round}: it is ${c.list[c.turn].name}'s turn.`);}
@@ -66,7 +76,7 @@ function createHost(code,sendTo){
     if(!ws.p){
       const name=String(m.name||'').trim().slice(0,20);
       if(!name)return fail(ws,'Please type your name first.');
-      if(m.type==='create'&&ws===local){
+      if(m.type==='create'&&!room.players.some(x=>x.role==='dm')){
         const p={id:uid(),token:uid()+uid(),name,role:'dm',sheet:null,ws};room.players.push(p);
         ws.p=p;glog(name+' created the room as DM.');
         ws.send(JSON.stringify({type:'joined',id:p.id,token:p.token,code:room.code}));pushAll();
@@ -75,6 +85,7 @@ function createHost(code,sendTo){
         let p=room.players.find(x=>x.name.toLowerCase()===name.toLowerCase());
         if(p){if(!m.token||m.token!==p.token)return fail(ws,'That name is already taken in this room. Pick a different name.');if(p.ws&&p.ws!==ws){try{p.ws.p=null;p.ws.close();}catch(e){}}p.ws=ws;glog(p.name+' reconnected.');}
         else{
+          if(room.locked)return fail(ws,'The DM has locked this room.');
           if(room.players.filter(x=>x.role==='player').length>=4)return fail(ws,'This room is full (4 players max).');
           p={id:uid(),token:uid()+uid(),name,role:'player',sheet:{cls:'',hp:10,maxhp:10,ac:10,str:10,dex:10,con:10,int:10,wis:10,cha:10,notes:''},ws};
           room.players.push(p);glog(name+' joined.');
@@ -90,12 +101,13 @@ function createHost(code,sendTo){
   return {
     setLocal(fn){localFn=fn;},
     local(raw){onMessage(local,raw);},
-    message(cid,raw){
+    message(cid,raw,connObj){
       let o;try{o=JSON.parse(raw);}catch(e){return;}
       let c=conns.get(cid);
       if(o.type==='bye'){if(c){onClose(c);conns.delete(cid);}return;}
-      if(!c){c={cid,readyState:1,send:x=>sendTo(cid,x),close(){this.readyState=3;}};conns.set(cid,c);}
+      if(!c){c=connObj||{cid,readyState:1,send:x=>sendTo(cid,x),close(){this.readyState=3;}};conns.set(cid,c);}
       onMessage(c,raw);
     }
   };
 }
+if(typeof module!=='undefined')module.exports=createHost;
