@@ -3,12 +3,28 @@
 <script>
 const o=document.getElementById('o'),L=t=>o.textContent+=t+'\n';
 L('Page loaded: OK');L('Address: '+location.host+' ('+location.protocol+')');
+L('');L('TEST 1: live connection (WebSocket)');
 const proto=location.protocol==='https:'?'wss':'ws';
 const t0=Date.now();
+let wsOk=false;
 const ws=new WebSocket(proto+'://'+location.host);
-ws.onopen=()=>{L('WebSocket opened after '+(Date.now()-t0)+' ms: OK');ws.send(JSON.stringify({type:'create',name:'Tester'}));};
-ws.onmessage=e=>{const m=JSON.parse(e.data);L('Server replied: '+m.type+(m.type==='state'?' (room code '+m.state.code+')':'')+(m.message?' - '+m.message:''));if(m.type==='state')L('RESULT: everything works. You can make a game.');};
-ws.onerror=()=>L('WebSocket error: the connection was blocked or refused');
-ws.onclose=e=>L('WebSocket closed. code='+e.code+' reason='+(e.reason||'none'));
-setTimeout(()=>{if(ws.readyState!==1)L('Still not connected after 15 seconds.');},15000);
+ws.onopen=()=>{L('  Opened after '+(Date.now()-t0)+' ms: OK');ws.send(JSON.stringify({type:'create',name:'Tester'}));};
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='state'){wsOk=true;L('  RESULT 1: works (room code '+m.state.code+')');}};
+ws.onerror=()=>L('  Error: the connection was blocked or refused');
+ws.onclose=e=>L('  Closed. code='+e.code);
+setTimeout(()=>{if(!wsOk)L('  RESULT 1: live connection did not work');runPoll();},7000);
+async function runPoll(){
+  L('');L('TEST 2: web request fallback');
+  const sid='test'+Date.now();
+  try{
+    const r=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid,msg:{type:'create',name:'Tester2'}})});
+    L('  Send: HTTP '+r.status+' '+(r.ok?'OK':'FAILED'));
+    const p=await fetch('/api/poll?sid='+sid);
+    L('  Poll: HTTP '+p.status);
+    const arr=await p.json();
+    const st=arr.map(x=>JSON.parse(x)).find(x=>x.type==='state');
+    L(st?'  RESULT 2: works (room code '+st.state.code+')':'  RESULT 2: no room came back');
+  }catch(e){L('  RESULT 2: failed - '+e);}
+  L('');L('Done. Send me everything above.');
+}
 </script>
