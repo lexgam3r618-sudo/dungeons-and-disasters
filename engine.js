@@ -6,7 +6,7 @@ function createHost(code,sendTo){
   const mod=v=>Math.floor(((parseInt(v)||10)-10)/2);
   const d=n=>1+Math.floor(Math.random()*n);
   function glog(text,kind='sys',extra={}){room.log.push({id:uid(),text,kind,t:Date.now(),...extra});if(room.log.length>200)room.log.shift();}
-  function viewCombat(p){const c=room.combat;if(!c)return null;if(p.role==='dm')return c;const cur=c.list[c.turn],list=c.list.filter(x=>!x.hidden).map(x=>({id:x.id,name:x.name,init:x.init,foe:x.foe,hp:x.hp,maxhp:x.maxhp}));return {round:c.round,turn:list.findIndex(x=>cur&&x.id===cur.id),list};}
+  function viewCombat(p){const c=room.combat;if(!c)return null;if(p.role==='dm')return c;const cur=c.list[c.turn],list=c.list.filter(x=>!x.hidden).map(x=>({id:x.id,name:x.name,init:x.init,foe:x.foe,hp:x.hp,maxhp:x.maxhp,icon:x.icon,target:x.target}));return {round:c.round,turn:list.findIndex(x=>cur&&x.id===cur.id),list};}
   function viewFor(p){return {code:room.code,theme:room.theme,loc:room.loc,scene:room.scene,call:room.call,combat:viewCombat(p),started:room.started,locked:!!room.locked,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,ready:!!x.ready,sheet:x.sheet}))};}
   function pushAll(){room.players.forEach(p=>{if(p.ws&&p.ws.readyState===1)p.ws.send(JSON.stringify({type:'state',state:viewFor(p)}));});}
   function sortCombat(c){const cur=c.list[c.turn];c.list.sort((a,b)=>b.init-a.init);c.turn=Math.max(0,c.list.indexOf(cur));}
@@ -55,11 +55,13 @@ function createHost(code,sendTo){
       const hp=Math.max(1,Math.min(999,parseInt(m.hp)||10)),ac=Math.max(0,Math.min(40,parseInt(m.ac)||10));
       let base=String(m.name||'Monster').trim().slice(0,22)||'Monster',nm=base,k=1;
       while(room.combat.list.some(x=>x.name===nm)){k++;nm=base+' '+k;}
-      room.combat.list.push({id:uid(),name:nm,init:parseInt(m.init)||d(20),foe:true,hp,maxhp:hp,ac,hidden:!!m.hidden});sortCombat(room.combat);
+      const icon=String(m.icon||'👹').slice(0,4),atk=Math.max(-5,Math.min(20,parseInt(m.atk)||0)),dmg=String(m.dmg||'').slice(0,14),note=String(m.note||'').slice(0,120),target=room.players.some(p=>p.id===m.target&&p.role==='player')?m.target:null;
+      room.combat.list.push({id:uid(),name:nm,init:parseInt(m.init)||d(20),foe:true,hp,maxhp:hp,ac,hidden:!!m.hidden,icon,atk,dmg,note,target});sortCombat(room.combat);
       if(!m.hidden)glog('A new enemy appears: '+nm+'!');}
+    else if(m.type==='foetarget'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){f.target=room.players.some(p=>p.id===m.pid&&p.role==='player')?m.pid:null;}}
     else if(m.type==='foereveal'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){f.hidden=!f.hidden;if(!f.hidden)glog(f.name+' is revealed!');}}
     else if(m.type==='setturn'&&dm&&room.combat){const i=room.combat.list.findIndex(x=>x.id===m.id);if(i>=0){room.combat.turn=i;glog("It is "+room.combat.list[i].name+"'s turn.");}}
-    else if(m.type==='kick'&&dm){const p=room.players.find(x=>x.id===m.id&&x.role!=='dm');if(p){if(p.ws){try{p.ws.send(JSON.stringify({type:'kicked'}));p.ws.p=null;p.ws.close();}catch(e){}}room.players=room.players.filter(x=>x!==p);if(room.combat)room.combat.list=room.combat.list.filter(x=>x.id!==p.id);glog(p.name+' was removed by the DM.');}}
+    else if(m.type==='kick'&&dm){const p=room.players.find(x=>x.id===m.id&&x.role!=='dm');if(p){if(p.ws){try{p.ws.send(JSON.stringify({type:'kicked'}));p.ws.p=null;p.ws.close();}catch(e){}}room.players=room.players.filter(x=>x!==p);if(room.combat){room.combat.list=room.combat.list.filter(x=>x.id!==p.id);room.combat.list.forEach(x=>{if(x.target===p.id)x.target=null;});}glog(p.name+' was removed by the DM.');}}
     else if(m.type==='fullheal'&&dm){room.players.forEach(p=>{if(p.sheet)p.sheet.hp=p.sheet.maxhp;});glog('The DM fully heals the party.');}
     else if(m.type==='lock'&&dm){room.locked=!room.locked;glog(room.locked?'The DM locked the room.':'The DM unlocked the room.');}
     else if(m.type==='clearlog'&&dm){room.log=[];glog('The DM cleared the log.');}
