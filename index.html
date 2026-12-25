@@ -56,7 +56,7 @@ details summary{cursor:pointer;font-weight:700}
  <p id="err" style="color:#ff8a8a;text-align:center"></p>
  <details class="card"><summary>How does this work?</summary>
   <ol><li>The DM (the storyteller) creates a lobby and shares the code or invite link.</li><li>Up to 4 players join and press the ready button.</li><li>The DM picks a theme and presses Start adventure.</li><li>Everyone rolls dice, chats and fights monsters together.</li></ol>
-  <p class="hint">If you refresh or lose connection, join again with the same name and code to get your seat back.</p></details>
+  <p class="hint">If you refresh or lose connection, join again with the same name and code from the same browser to get your seat back.</p></details>
 </div>
 <div id="game" style="display:none">
  <div id="waiting" style="display:none">
@@ -64,8 +64,8 @@ details summary{cursor:pointer;font-weight:700}
    <div><button onclick="copyCode()">Copy code</button><button class="ghost" onclick="copyLink()">Copy invite link</button></div><p id="wcount" class="hint"></p></div>
   <div class="card"><h2>👥 Who is here</h2><div id="wlist"></div><button id="readyBtn" onclick="send({type:'ready'})"></button><button id="startBtn" class="big" onclick="send({type:'start'})">⚔️ Start adventure</button><p id="wtip" class="hint"></p></div>
  </div>
- <nav id="tabs"><button class="ghost" data-t="map" onclick="showTab('map')">🗺️ Map</button><button class="ghost" data-t="play" onclick="showTab('play')">🎲 Play</button><button class="ghost" data-t="party" onclick="showTab('party')">🧙 Party</button><button class="ghost" data-t="chat" onclick="showTab('chat')">💬 Chat</button><button class="ghost" data-t="dm" id="dmTab" onclick="showTab('dm')">🛠️ DM tools</button></nav>
- <section class="tab" id="t_map">
+ <nav id="tabs" style="display:none"><button class="ghost" data-t="map" onclick="showTab('map')">🗺️ Map</button><button class="ghost" data-t="play" onclick="showTab('play')">🎲 Play</button><button class="ghost" data-t="party" onclick="showTab('party')">🧙 Party</button><button class="ghost" data-t="chat" onclick="showTab('chat')">💬 Chat</button><button class="ghost" data-t="dm" id="dmTab" onclick="showTab('dm')">🛠️ DM tools</button></nav>
+ <section class="tab" id="t_map" style="display:none">
   <div class="card"><h2>🗺️ World map</h2><p class="hint" id="maphint"></p><div id="map"></div></div>
   <div class="card" id="locinfo"></div>
  </section>
@@ -109,19 +109,22 @@ const LINKS=[[0,1],[0,2],[1,3],[2,4],[3,4],[4,5],[4,6],[3,6]];
 let myId,state=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let ws=null,myName='';
+let ws=null,myName='',busy=false;
 const fm=v=>{const m=Math.floor(((+v||10)-10)/2);return (m>=0?'+':'')+m;};
+const tokKey=code=>'dd_'+code+'_'+myName.toLowerCase();
+const getTok=code=>{try{return localStorage.getItem(tokKey(code))||'';}catch(e){return '';}};
+const setTok=(code,t)=>{try{localStorage.setItem(tokKey(code),t);}catch(e){}};
 const qRoom=new URLSearchParams(location.search).get('room');if(qRoom)$('code').value=qRoom.toUpperCase().slice(0,5);
-function showGame(){$('lobby').style.display='none';$('game').style.display='block';$('hdr').style.display='block';showTab('map');}
+function showGame(){$('lobby').style.display='none';$('game').style.display='block';$('hdr').style.display='block';}
 let mode='ws',sid='',chain=Promise.resolve(),failures=0;
 function handle(m){
-  if(m.type==='error')$('err').textContent=m.message;
-  if(m.type==='joined'){myId=m.id;if($('lobby').style.display!=='none')showGame();}
+  if(m.type==='error'){busy=false;$('err').textContent=m.message;if(state)toast(m.message);}
+  if(m.type==='joined'){busy=false;myId=m.id;if(m.token&&m.code)setTok(m.code,m.token);if($('lobby').style.display!=='none')showGame();}
   if(m.type==='state'){state=m.state;render();}
 }
 function lost(){
-  if(state){toast('Connection lost. Reconnecting...');setTimeout(()=>openWs({type:'join',name:myName,code:state.code}),2000);}
-  else if(!$('err').textContent)$('err').textContent='Could not reach the game server. Try again in a moment.';
+  if(state){toast('Connection lost. Reconnecting...');setTimeout(()=>openWs({type:'join',name:myName,code:state.code,token:getTok(state.code)}),2000);}
+  else{busy=false;if(!$('err').textContent)$('err').textContent='Could not reach the game server. Try again in a moment.';}
 }
 function openWs(first){
   if(mode==='poll')return startPoll(first);
@@ -143,24 +146,26 @@ async function startPoll(first){
   while(run===pollRun){
     try{
       const r=await fetch('/api/poll?sid='+sid+'&t='+Date.now());
-      if(r.status===410){if(state)await post({type:'join',name:myName,code:state.code});else{$('err').textContent='Could not reach the game server. Try again in a moment.';return;}continue;}
+      if(r.status===410){if(state)await post({type:'join',name:myName,code:state.code,token:getTok(state.code)});else{busy=false;$('err').textContent='Could not reach the game server. Try again in a moment.';return;}continue;}
       if(!r.ok)throw new Error('bad');
       failures=0;(await r.json()).forEach(x=>handle(JSON.parse(x)));
     }catch(e){
-      if(++failures>6){if(!state)$('err').textContent='Could not reach the game server. Try again in a moment.';else toast('Connection lost. Retrying...');failures=0;}
+      if(++failures>6){if(!state){busy=false;$('err').textContent='Could not reach the game server. Try again in a moment.';}else toast('Connection lost. Retrying...');failures=0;}
       await sleep(1500);
     }
   }
 }
 function create(){
+  if(busy)return;
   myName=$('name').value.trim().slice(0,20);if(!myName){$('err').textContent='Please type your name first.';return;}
-  $('err').textContent='';openWs({type:'create',name:myName});
+  busy=true;$('err').textContent='';openWs({type:'create',name:myName});
 }
 function join(){
+  if(busy)return;
   myName=$('name').value.trim().slice(0,20);const code=$('code').value.trim().toUpperCase();
   if(!myName){$('err').textContent='Please type your name first.';return;}
   if(code.length!==5){$('err').textContent='Type the 5-character room code from your DM.';return;}
-  $('err').textContent='';openWs({type:'join',name:myName,code});
+  busy=true;$('err').textContent='';openWs({type:'join',name:myName,code,token:getTok(code)});
 }
 const send=o=>{if(mode==='poll')post(o);else if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));};
 const me=()=>state.players.find(p=>p.id===myId);
@@ -229,7 +234,7 @@ function renderWaiting(){
   $('startBtn').style.display=dm?'block':'none';
   $('wtip').textContent=dm?'Pick a theme at the top, wait for your players, then press Start adventure.':'Waiting for the DM to start. Press the ready button when you are set.';
 }
-let sheetBuilt=false,lastKey=null,lastTheme=null,wasWaiting=false;
+let sheetBuilt=false,lastKey=null,lastTheme=null,wasWaiting=null;
 function render(){
   const t=THEMES[state.theme],r=document.documentElement.style;
   r.setProperty('--bg',t.bg);r.setProperty('--panel',t.panel);r.setProperty('--accent',t.accent);
@@ -265,7 +270,7 @@ function render(){
   const w=!state.started;
   $('waiting').style.display=w?'block':'none';$('tabs').style.display=w?'none':'flex';
   if(w){document.querySelectorAll('.tab').forEach(e=>e.style.display='none');renderWaiting();}
-  else if(wasWaiting){showTab('map');}
+  else if(wasWaiting!==false){showTab('map');}
   wasWaiting=w;
 }
 </script></body></html>

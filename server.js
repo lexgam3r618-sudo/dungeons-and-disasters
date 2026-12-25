@@ -116,21 +116,21 @@ function onMessage(ws,raw){
     if(m.type==='create'){
       const code=makeCode();
       const room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null,started:false,last:Date.now()};
-      const p={id:uid(),name,role:'dm',sheet:null,ws};room.players.push(p);rooms.set(code,room);
+      const p={id:uid(),token:uid()+uid(),name,role:'dm',sheet:null,ws};room.players.push(p);rooms.set(code,room);
       ws.p=p;ws.room=room;glog(room,name+' created the room as DM.');
-      ws.send(JSON.stringify({type:'joined',id:p.id}));pushAll(room);
+      ws.send(JSON.stringify({type:'joined',id:p.id,token:p.token,code:room.code}));pushAll(room);
     }else if(m.type==='join'){
       const room=rooms.get(String(m.code||'').toUpperCase());
       if(!room)return fail(ws,'Room not found. Check the code with your DM.');
       let p=room.players.find(x=>x.name.toLowerCase()===name.toLowerCase());
-      if(p){if(p.ws&&p.ws!==ws){try{p.ws.p=null;p.ws.close();}catch(e){}}p.ws=ws;glog(room,p.name+' reconnected.');}
+      if(p){if(!m.token||m.token!==p.token)return fail(ws,'That name is already taken in this room. Pick a different name.');if(p.ws&&p.ws!==ws){try{p.ws.p=null;p.ws.close();}catch(e){}}p.ws=ws;glog(room,p.name+' reconnected.');}
       else{
         if(room.players.filter(x=>x.role==='player').length>=4)return fail(ws,'This room is full (4 players max).');
-        p={id:uid(),name,role:'player',sheet:{cls:'',hp:10,maxhp:10,ac:10,str:10,dex:10,con:10,int:10,wis:10,cha:10,notes:''},ws};
+        p={id:uid(),token:uid()+uid(),name,role:'player',sheet:{cls:'',hp:10,maxhp:10,ac:10,str:10,dex:10,con:10,int:10,wis:10,cha:10,notes:''},ws};
         room.players.push(p);glog(room,name+' joined.');
       }
       ws.p=p;ws.room=room;
-      ws.send(JSON.stringify({type:'joined',id:p.id}));pushAll(room);
+      ws.send(JSON.stringify({type:'joined',id:p.id,token:p.token,code:room.code}));pushAll(room);
     }
   }else{
     ws.room.last=Date.now();
