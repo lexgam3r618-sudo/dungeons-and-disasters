@@ -133,7 +133,8 @@ const tokKey=code=>'dd_'+code+'_'+myName.toLowerCase();
 const getTok=code=>{try{return localStorage.getItem(tokKey(code))||'';}catch(e){return '';}};
 const setTok=(code,t)=>{try{localStorage.setItem(tokKey(code),t);}catch(e){}};
 const UPDATES=[
-{id:'2026-12-25c',title:'December 25, evening',items:['One DM hub tab with everything for the DM: themes, scenes, roll requests, player controls, the monster maker, the bestiary and fight controls.','The DM can open the hub while waiting in the lobby, before starting the adventure.']},
+{id:'2026-12-25d',title:'December 25, night',items:['The DM hub, with the monster maker, bestiary and all the DM controls, now lives inside the started game. The lobby only shows the room code, classes and the player list.']},
+{id:'2026-12-25c',title:'December 25, evening',items:['One DM hub tab with everything for the DM: themes, scenes, roll requests, player controls, the monster maker, the bestiary and fight controls.']},
 {id:'2026-12-25b',title:'December 25, later',items:['New Monsters area for the DM: build your own monsters with an icon, health, armor, attack and damage, and save them to a bestiary.','New Battle board shows every player\'s health and which monsters they are fighting.','The DM can assign each monster to a player and roll its attack and damage in one tap.','Chat was rebuilt: message bubbles, times, whisper labels and an unread count on the Chat tab.']},
 {id:'2026-12-25',title:'December 25',items:['Pick a class: Barbarian, Bard, Cleric, Druid, Fighter, Mage, Monk, Paladin, Ranger, Rogue, Sorcerer, Warlock or Wizard. It fills in your health, armor and abilities.','New DM enemy system: add enemies by type or build your own, hide them until you reveal them, and see armor class.','New DM controls: remove players, heal everyone, lock the room, set whose turn it is, clear the log and roll as an enemy.','This update log, with a Got it button.']},
 {id:'2026-12-24',title:'December 24',items:['Lobby with room code, invite link and ready buttons.','Backup connection mode for networks that block the normal one.','Seats are protected so nobody can take another player\'s name.']},
@@ -411,7 +412,7 @@ function renderWaiting(){
   $('readyBtn').style.display=dm?'none':'inline-block';
   $('readyBtn').textContent=me().ready?'Not ready yet':'I am ready';
   $('startBtn').style.display=dm?'block':'none';
-  $('wtip').textContent=dm?'Pick a theme at the top, wait for your players, then press Start adventure.':'Waiting for the DM to start. Press the ready button when you are set.';
+  $('wtip').textContent=dm?'Pick a theme at the top, wait for your players, then press Start adventure. The DM hub opens once the adventure starts.':'Waiting for the DM to start. Press the ready button when you are set.';
 }
 let sheetBuilt=false,lastKey=null,lastTheme=null,wasWaiting=null;
 function render(){
@@ -448,8 +449,8 @@ function render(){
   if(!dm&&sheetBuilt){const s=me().sheet,f=$('f_hp');if(f&&document.activeElement!==f)f.value=s.hp;}
   if(!dm&&$('cl'))$('cl').innerHTML=t.classes.map(c=>`<option value="${esc(c)}">`).join('');
   const w=!state.started;
-  $('waiting').style.display=w?'block':'none';$('tabs').style.display=(w&&!dm)?'none':'flex';
-  if(w){if(!dm)document.querySelectorAll('.tab').forEach(e=>e.style.display='none');renderWaiting();if(dm&&wasWaiting===null)showTab('dm');}
+  $('waiting').style.display=w?'block':'none';$('tabs').style.display=w?'none':'flex';
+  if(w){document.querySelectorAll('.tab').forEach(e=>e.style.display='none');renderWaiting();}
   else if(wasWaiting!==false){showTab('map');}
   wasWaiting=w;
 }
