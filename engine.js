@@ -1,5 +1,5 @@
 function createHost(code,sendTo){
-  const room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null,started:false,atlas:[]};
+  const room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null,started:false,atlas:[],atlasLoc:null};
   const conns=new Map();let localFn=null;
   const STATS=['str','dex','con','int','wis','cha'];
   const uid=()=>Math.random().toString(36).slice(2,9);
@@ -8,7 +8,7 @@ function createHost(code,sendTo){
   function glog(text,kind='sys',extra={}){room.log.push({id:uid(),text,kind,t:Date.now(),...extra});if(room.log.length>200)room.log.shift();}
   function atlasFor(p){if(p.role==='dm')return room.atlas;const ok=new Set();let ch=true;while(ch){ch=false;room.atlas.forEach(a=>{if(a.shown&&!ok.has(a.id)&&(!a.parent||ok.has(a.parent))){ok.add(a.id);ch=true;}});}return room.atlas.filter(a=>ok.has(a.id));}
   function viewCombat(p){const c=room.combat;if(!c)return null;if(p.role==='dm')return c;const cur=c.list[c.turn],list=c.list.filter(x=>!x.hidden).map(x=>({id:x.id,name:x.name,init:x.init,foe:x.foe,hp:x.hp,maxhp:x.maxhp,icon:x.icon,target:x.target}));return {round:c.round,turn:list.findIndex(x=>cur&&x.id===cur.id),list};}
-  function viewFor(p){return {code:room.code,theme:room.theme,loc:room.loc,scene:room.scene,call:room.call,combat:viewCombat(p),started:room.started,locked:!!room.locked,atlas:atlasFor(p),log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,ready:!!x.ready,sheet:x.sheet}))};}
+  function viewFor(p){const at=atlasFor(p);return {code:room.code,theme:room.theme,loc:room.loc,scene:room.scene,call:room.call,combat:viewCombat(p),started:room.started,locked:!!room.locked,atlas:at,atlasLoc:at.some(a=>a.id===room.atlasLoc)?room.atlasLoc:null,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,ready:!!x.ready,sheet:x.sheet}))};}
   function pushAll(){room.players.forEach(p=>{if(p.ws&&p.ws.readyState===1)p.ws.send(JSON.stringify({type:'state',state:viewFor(p)}));});}
   function sortCombat(c){const cur=c.list[c.turn];c.list.sort((a,b)=>b.init-a.init);c.turn=Math.max(0,c.list.indexOf(cur));}
   function handle(me,m){
@@ -70,8 +70,10 @@ function createHost(code,sendTo){
     else if(m.type==='foeset'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){if(m.cr!==undefined)f.cr=String(m.cr).slice(0,5);if(m.type2!==undefined)f.type=String(m.type2).slice(0,12);if(m.note!==undefined)f.note=String(m.note).slice(0,120);}}
     else if(m.type==='stat'&&dm){const p=room.players.find(x=>x.id===m.id&&x.role==='player');if(p&&p.sheet){['hp','maxhp','ac',...STATS].forEach(k=>{if(m[k]!==undefined&&m[k]!==''){p.sheet[k]=Math.max(0,Math.min(999,parseInt(m[k])||0));}});if(m.notes!==undefined)p.sheet.notes=String(m.notes).slice(0,1000);if(m.abilities!==undefined)p.sheet.abilities=String(m.abilities).slice(0,600);p.sheet.hp=Math.min(p.sheet.hp,p.sheet.maxhp);glog(`The DM updated ${p.name}'s stats.`);}}
     else if(m.type==='atlas'&&dm){const name=String(m.name||'').trim().slice(0,40),desc=String(m.desc||'').slice(0,1500),a=room.atlas.find(x=>x.id===m.id),links=Array.isArray(m.links)?m.links.filter(id=>id!==m.id&&room.atlas.some(x=>x.id===id)).slice(0,12):null;if(a){if(name)a.name=name;a.desc=desc;if(links)a.links=links;}else if(room.atlas.length<200){room.atlas.push({id:uid(),parent:room.atlas.some(x=>x.id===m.parent)?m.parent:null,name:name||'New area',desc,links:[],shown:false});}}
+    else if(m.type==='atlaspos'&&dm){const a=room.atlas.find(x=>x.id===m.id);if(a){a.x=Math.max(4,Math.min(96,+m.x||50));a.y=Math.max(5,Math.min(65,+m.y||35));}}
+    else if(m.type==='atlasparty'&&dm){const a=room.atlas.find(x=>x.id===m.id);if(a){room.atlasLoc=a.id;glog('The party travels to '+a.name+'.');}}
     else if(m.type==='atlasshow'&&dm){const a=room.atlas.find(x=>x.id===m.id);if(a){a.shown=!a.shown;if(a.shown)glog('The DM reveals a place: '+a.name+'.');}}
-    else if(m.type==='atlasdel'&&dm){const kill=new Set([m.id]);let ch=true;while(ch){ch=false;room.atlas.forEach(a=>{if(a.parent&&kill.has(a.parent)&&!kill.has(a.id)){kill.add(a.id);ch=true;}});}room.atlas=room.atlas.filter(a=>!kill.has(a.id));room.atlas.forEach(a=>{a.links=(a.links||[]).filter(id=>!kill.has(id));});}
+    else if(m.type==='atlasdel'&&dm){const kill=new Set([m.id]);let ch=true;while(ch){ch=false;room.atlas.forEach(a=>{if(a.parent&&kill.has(a.parent)&&!kill.has(a.id)){kill.add(a.id);ch=true;}});}room.atlas=room.atlas.filter(a=>!kill.has(a.id));room.atlas.forEach(a=>{a.links=(a.links||[]).filter(id=>!kill.has(id));});if(kill.has(room.atlasLoc))room.atlasLoc=null;}
     else if(m.type==='remove'&&dm&&room.combat){const i=room.combat.list.findIndex(x=>x.id===m.id);if(i>=0){room.combat.list.splice(i,1);if(room.combat.turn>=room.combat.list.length)room.combat.turn=0;}}
     else if(m.type==='next'&&dm&&room.combat&&room.combat.list.length){const c=room.combat;c.turn++;if(c.turn>=c.list.length){c.turn=0;c.round++;}glog(`Round ${c.round}: it is ${c.list[c.turn].name}'s turn.`);}
     else if(m.type==='endcombat'&&dm){room.combat=null;glog('Combat ended.');}
