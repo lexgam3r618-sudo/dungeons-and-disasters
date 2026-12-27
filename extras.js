@@ -11,6 +11,32 @@ const iconOf=a=>a.icon||({city:'🏙️',building:'🏠',dungeon:'🕳️',wilde
 function role(){try{const p=state.players.find(x=>x.id===myId);return p?p.role:'';}catch(e){return '';}}
 function busy(){const e=document.activeElement;return !!drag||!!(e&&e.closest&&(e.closest('.xtab')||e.closest('#placeAdd'))&&/INPUT|TEXTAREA|SELECT/.test(e.tagName));}
 function say(t){try{toast(t);}catch(e){}}
+function layout(list){const pos={};list.forEach((a,i)=>{const t=2*Math.PI*i/list.length-Math.PI/2;pos[a.id]=[a.x!=null?a.x:50+36*Math.cos(t),a.y!=null?a.y:35+26*Math.sin(t)];});return pos;}
+function overlayMap(){
+  const svg=q('#map svg'),mapEl=q('#map');
+  if(!svg||typeof state==='undefined'||!state)return;
+  const old=svg.querySelector('#xov');if(old)old.remove();
+  const list=state.atlas||[];
+  let hint=q('#xovhint');
+  if(!list.length){if(hint)hint.remove();return;}
+  if(!hint&&mapEl){mapEl.insertAdjacentHTML('afterend',`<p class='hint' id='xovhint'></p>`);hint=q('#xovhint');}
+  if(hint)hint.textContent='White rings are areas from your Atlas. Tap one to open it. 🧭 marks the party.';
+  const bv=svg.viewBox&&svg.viewBox.baseVal;
+  const vb=bv&&bv.width?bv:{x:0,y:0,width:100,height:62};
+  const pos=layout(list),X=x=>vb.x+x/100*vb.width,Y=y=>vb.y+y/70*vb.height,fs=vb.width/32;
+  let s=`<g id='xov'>`;
+  list.forEach(a=>{(a.links||[]).forEach(id=>{if(pos[id])s+=`<line x1='${X(pos[a.id][0])}' y1='${Y(pos[a.id][1])}' x2='${X(pos[id][0])}' y2='${Y(pos[id][1])}' stroke='#fff' stroke-opacity='.6' stroke-width='${fs/8}' stroke-dasharray='${fs/3} ${fs/3}'/>`;});});
+  list.forEach(a=>{const p=pos[a.id],here=state.atlasLoc===a.id;s+=`<g data-xa='${a.id}' transform='translate(${X(p[0])} ${Y(p[1])})' style='cursor:pointer'>${here?`<circle r='${fs*1.5}' fill='none' stroke='#7dff7d' stroke-width='${fs/6}'/>`:''}<circle r='${fs*0.9}' fill='#0008' stroke='#fff' stroke-width='${fs/8}'/><text font-size='${fs*1.1}' text-anchor='middle' dy='${fs*0.38}'>${E(iconOf(a))}</text><text y='${-fs*1.3}' font-size='${fs*0.9}' fill='#fff' text-anchor='middle' stroke='#000' stroke-width='${fs/12}' paint-order='stroke'>${here?'🧭 ':''}${E(a.name)}</text></g>`;});
+  s+='</g>';
+  svg.insertAdjacentHTML('beforeend',s);
+}
+function onMapClick(e){
+  const g=e.target.closest&&e.target.closest('#map [data-xa]');
+  if(!g)return;
+  e.stopPropagation();
+  selNode=g.dataset.xa;
+  const b=q('#atlasTab');if(b)b.click();
+}
 function nodeHtml(list,a,dm,d){
   let h=`<div class='pc' style='margin-left:${d?16:0}px'>`;
   if(editing===a.id){
@@ -82,6 +108,7 @@ function paint(force){
   if(sb)sb.style.display=dm?'':'none';
   const pa=q('#placeAdd');if(pa)pa.style.display=dm?'block':'none';
   paintAbilities();
+  try{overlayMap();}catch(e){}
   if(!force&&busy())return;
   const a=q('#t_atlas'),s=q('#t_stats');
   if(a&&a.style.display!=='none')paintAtlas(a,dm);
@@ -230,6 +257,8 @@ function init(){
   if(row)row.insertAdjacentHTML('afterend',`<div class='row'><input id='mkType' placeholder='Type, like undead' maxlength='12'><input id='mkCr' placeholder='CR, like 1/2' maxlength='5'></div>`);
   try{renderBest();}catch(e){}
   try{UPDATES.unshift({id:'2026-12-26',title:'December 26',items:['Atlas areas now have an icon, a type and private DM notes. Export your world to a file and import it into a new room.','Monsters can have a Type and a CR, and the bestiary groups them by type.','Players see their own abilities and spells on their character sheet.','The DM can add places to the Map tab by tapping the map.']});showUpdates();}catch(e){}
+  document.addEventListener('click',onMapClick,true);
+  {const rm=window.renderMap;if(typeof rm==='function'){window.renderMap=function(){rm.apply(this,arguments);try{overlayMap();}catch(e){}};}}
   if(typeof handle==='function'){const h=handle;window.handle=function(m){h(m);if(m&&m.type==='state')paint(false);};}
   paint(false);
 }
