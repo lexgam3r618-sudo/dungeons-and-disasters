@@ -1,14 +1,30 @@
 function createHost(code,sendTo){
-  const room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null,started:false,atlas:[],atlasLoc:null};
+  const room={code,theme:'fantasy',loc:0,scene:'The adventure awaits...',log:[],chat:[],players:[],call:null,combat:null,started:false,atlas:[],atlasLoc:null,themes:{}};
   const conns=new Map();let localFn=null;
   const STATS=['str','dex','con','int','wis','cha'];
+  const KINDS=['place','city','building','dungeon','wild','camp'];
   const uid=()=>Math.random().toString(36).slice(2,9);
   const mod=v=>Math.floor(((parseInt(v)||10)-10)/2);
   const d=n=>1+Math.floor(Math.random()*n);
+  const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
+  const TH=k=>room.themes[k]||THEMES[k];
+  function nodeFields(r){return {name:clip(r.name,40),desc:String(r.desc||'').slice(0,1500),notes:String(r.notes||'').slice(0,1500),icon:clip(r.icon,4),kind:KINDS.includes(r.kind)?r.kind:'place'};}
+  function cleanTheme(r){
+    if(!r||typeof r!=='object')return null;
+    const col=(v,df)=>/^#[0-9a-fA-F]{6}$/.test(String(v))?String(v):df;
+    const name=clip(r.name,24);if(!name)return null;
+    const icon=clip(r.icon,4)||'🎲';
+    const list=a=>Array.isArray(a)?a.map(x=>clip(x,80)).filter(Boolean).slice(0,10):[];
+    const locs=(Array.isArray(r.locs)?r.locs:[]).slice(0,7).map(l=>Array.isArray(l)?[clip(l[0],4)||'📍',clip(l[1],30)||'New place',clip(l[2],80)||'Somewhere new.']:['📍','New place','Somewhere new.']);
+    while(locs.length<7)locs.push(['📍','Place '+(locs.length+1),'Somewhere new.']);
+    const classes=list(r.classes),hooks=list(r.hooks);
+    const src={name,icon,bg:col(r.bg,'#1b1a2e'),panel:col(r.panel,'#2a2850'),accent:col(r.accent,'#f5b83d'),mbg1:col(r.mbg1,'#2d4a2b'),mbg2:col(r.mbg2,'#6b8a3f'),deco:clip(r.deco,12)||icon,classes:classes.length?classes:['Adventurer'],hooks:hooks.length?hooks:['A new adventure begins.'],locs};
+    return {n:icon+' '+name,bg:src.bg,panel:src.panel,accent:src.accent,classes:src.classes,hooks:src.hooks,map:{bg:[src.mbg1,src.mbg2],deco:src.deco,locs},src};
+  }
   function glog(text,kind='sys',extra={}){room.log.push({id:uid(),text,kind,t:Date.now(),...extra});if(room.log.length>200)room.log.shift();}
-  function atlasFor(p){if(p.role==='dm')return room.atlas;const ok=new Set();let ch=true;while(ch){ch=false;room.atlas.forEach(a=>{if(a.shown&&!ok.has(a.id)&&(!a.parent||ok.has(a.parent))){ok.add(a.id);ch=true;}});}return room.atlas.filter(a=>ok.has(a.id));}
+  function atlasFor(p){if(p.role==='dm')return room.atlas;const ok=new Set();let ch=true;while(ch){ch=false;room.atlas.forEach(a=>{if(a.shown&&!ok.has(a.id)&&(!a.parent||ok.has(a.parent))){ok.add(a.id);ch=true;}});}return room.atlas.filter(a=>ok.has(a.id)).map(a=>{const r={...a};delete r.notes;return r;});}
   function viewCombat(p){const c=room.combat;if(!c)return null;if(p.role==='dm')return c;const cur=c.list[c.turn],list=c.list.filter(x=>!x.hidden).map(x=>({id:x.id,name:x.name,init:x.init,foe:x.foe,hp:x.hp,maxhp:x.maxhp,icon:x.icon,target:x.target}));return {round:c.round,turn:list.findIndex(x=>cur&&x.id===cur.id),list};}
-  function viewFor(p){const at=atlasFor(p);return {code:room.code,theme:room.theme,loc:room.loc,scene:room.scene,call:room.call,combat:viewCombat(p),started:room.started,locked:!!room.locked,atlas:at,atlasLoc:at.some(a=>a.id===room.atlasLoc)?room.atlasLoc:null,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,ready:!!x.ready,sheet:x.sheet}))};}
+  function viewFor(p){const at=atlasFor(p);return {code:room.code,theme:room.theme,customThemes:room.themes,loc:room.loc,scene:room.scene,call:room.call,combat:viewCombat(p),started:room.started,locked:!!room.locked,atlas:at,atlasLoc:at.some(a=>a.id===room.atlasLoc)?room.atlasLoc:null,log:room.log.filter(l=>!l.dmOnly||p.role==='dm'),chat:room.chat.filter(c=>!c.to||c.to===p.id||c.from===p.id),players:room.players.map(x=>({id:x.id,name:x.name,role:x.role,ready:!!x.ready,sheet:x.sheet}))};}
   function pushAll(){room.players.forEach(p=>{if(p.ws&&p.ws.readyState===1)p.ws.send(JSON.stringify({type:'state',state:viewFor(p)}));});}
   function sortCombat(c){const cur=c.list[c.turn];c.list.sort((a,b)=>b.init-a.init);c.turn=Math.max(0,c.list.indexOf(cur));}
   function handle(me,m){
@@ -37,10 +53,13 @@ function createHost(code,sendTo){
     else if(m.type==='ready'&&!dm){me.ready=!me.ready;}
     else if(m.type==='start'&&dm){if(!room.started){room.started=true;glog('The adventure begins!');}}
     else if(m.type==='scene'&&dm){room.scene=String(m.text||'').slice(0,2000);glog('The DM sets a new scene.');}
-    else if(m.type==='theme'&&dm){room.theme=THEMES[m.theme]?m.theme:'fantasy';room.loc=0;glog('Theme changed to '+THEMES[room.theme].n+'. The party starts at '+THEMES[room.theme].map.locs[0][1]+'.');}
-    else if(m.type==='move'&&dm){const L=THEMES[room.theme].map.locs,i=parseInt(m.loc);if(i>=0&&i<L.length&&i!==room.loc){room.loc=i;glog('The party travels to '+L[i][1]+'.');}}
+    else if(m.type==='theme'&&dm){room.theme=(room.themes[m.theme]||THEMES[m.theme])?m.theme:'fantasy';room.loc=0;glog('Theme changed to '+TH(room.theme).n+'. The party starts at '+TH(room.theme).map.locs[0][1]+'.');}
+    else if(m.type==='addtheme'&&dm){const t=cleanTheme(m.theme);if(t&&Object.keys(room.themes).length<12){room.themes['c_'+uid()]=t;glog('The DM created a new theme: '+t.n+'.');}}
+    else if(m.type==='deltheme'&&dm){if(room.themes[m.key]){delete room.themes[m.key];if(room.theme===m.key){room.theme='fantasy';room.loc=0;}}}
+    else if(m.type==='move'&&dm){const L=TH(room.theme).map.locs,i=parseInt(m.loc);if(i>=0&&i<L.length&&i!==room.loc){room.loc=i;glog('The party travels to '+L[i][1]+'.');}}
     else if(m.type==='sheet'&&!dm&&m.sheet){const keep=me.sheet&&me.sheet.abilities||'';me.sheet={cls:String(m.sheet.cls||'').slice(0,30),notes:String(m.sheet.notes||'').slice(0,1000),abilities:keep};
       ['hp','maxhp','ac','str','dex','con','int','wis','cha'].forEach(k=>me.sheet[k]=parseInt(m.sheet[k])||0);}
+    else if(m.type==='myabil'&&!dm&&me.sheet){me.sheet.abilities=String(m.text||'').slice(0,600);}
     else if(m.type==='hp'&&dm){const p=room.players.find(x=>x.id===m.id);if(p&&p.sheet){p.sheet.hp=Math.max(0,Math.min(p.sheet.maxhp,parseInt(m.hp)||0));glog(`${p.name}'s HP is now ${p.sheet.hp}/${p.sheet.maxhp}.`);}}
     else if(m.type==='call'&&dm){room.call={label:String(m.label||'Check').slice(0,40),stat:STATS.includes(m.stat)?m.stat:'dex',dc:Math.max(1,Math.min(40,parseInt(m.dc)||10)),done:[]};
       glog(`The DM calls for ${room.call.label} (${room.call.stat.toUpperCase()}) DC ${room.call.dc}.`);}
@@ -57,7 +76,7 @@ function createHost(code,sendTo){
       let base=String(m.name||'Monster').trim().slice(0,22)||'Monster',nm=base,k=1;
       while(room.combat.list.some(x=>x.name===nm)){k++;nm=base+' '+k;}
       const icon=String(m.icon||'👹').slice(0,4),atk=Math.max(-5,Math.min(20,parseInt(m.atk)||0)),dmg=String(m.dmg||'').slice(0,14),note=String(m.note||'').slice(0,120),target=room.players.some(p=>p.id===m.target&&p.role==='player')?m.target:null;
-      room.combat.list.push({id:uid(),name:nm,init:parseInt(m.init)||d(20),foe:true,hp,maxhp:hp,ac,hidden:!!m.hidden,icon,atk,dmg,note,target,cr:String(m.cr||'').slice(0,5),type:String(m.type||'').slice(0,12)});sortCombat(room.combat);
+      room.combat.list.push({id:uid(),name:nm,init:parseInt(m.init)||d(20),foe:true,hp,maxhp:hp,ac,hidden:!!m.hidden,icon,atk,dmg,note,target,cr:clip(m.cr,5),type:clip(m.ftype,12)});sortCombat(room.combat);
       if(!m.hidden)glog('A new enemy appears: '+nm+'!');}
     else if(m.type==='foetarget'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){f.target=room.players.some(p=>p.id===m.pid&&p.role==='player')?m.pid:null;}}
     else if(m.type==='foereveal'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){f.hidden=!f.hidden;if(!f.hidden)glog(f.name+' is revealed!');}}
@@ -67,9 +86,10 @@ function createHost(code,sendTo){
     else if(m.type==='lock'&&dm){room.locked=!room.locked;glog(room.locked?'The DM locked the room.':'The DM unlocked the room.');}
     else if(m.type==='clearlog'&&dm){room.log=[];glog('The DM cleared the log.');}
     else if(m.type==='foehp'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){f.hp=Math.max(0,Math.min(f.maxhp,f.hp+(parseInt(m.delta)||0)));if(f.hp===0)glog(f.name+' is down!');}}
-    else if(m.type==='foeset'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){if(m.cr!==undefined)f.cr=String(m.cr).slice(0,5);if(m.type2!==undefined)f.type=String(m.type2).slice(0,12);if(m.note!==undefined)f.note=String(m.note).slice(0,120);}}
+    else if(m.type==='foeset'&&dm&&room.combat){const f=room.combat.list.find(x=>x.id===m.id);if(f&&f.foe){if(m.cr!==undefined)f.cr=clip(m.cr,5);if(m.type2!==undefined)f.type=clip(m.type2,12);if(m.note!==undefined)f.note=String(m.note).slice(0,120);}}
     else if(m.type==='stat'&&dm){const p=room.players.find(x=>x.id===m.id&&x.role==='player');if(p&&p.sheet){['hp','maxhp','ac',...STATS].forEach(k=>{if(m[k]!==undefined&&m[k]!==''){p.sheet[k]=Math.max(0,Math.min(999,parseInt(m[k])||0));}});if(m.notes!==undefined)p.sheet.notes=String(m.notes).slice(0,1000);if(m.abilities!==undefined)p.sheet.abilities=String(m.abilities).slice(0,600);p.sheet.hp=Math.min(p.sheet.hp,p.sheet.maxhp);glog(`The DM updated ${p.name}'s stats.`);}}
-    else if(m.type==='atlas'&&dm){const name=String(m.name||'').trim().slice(0,40),desc=String(m.desc||'').slice(0,1500),a=room.atlas.find(x=>x.id===m.id),links=Array.isArray(m.links)?m.links.filter(id=>id!==m.id&&room.atlas.some(x=>x.id===id)).slice(0,12):null;if(a){if(name)a.name=name;a.desc=desc;if(links)a.links=links;}else if(room.atlas.length<200){room.atlas.push({id:uid(),parent:room.atlas.some(x=>x.id===m.parent)?m.parent:null,name:name||'New area',desc,links:[],shown:false});}}
+    else if(m.type==='atlas'&&dm){const f=nodeFields(m),a=room.atlas.find(x=>x.id===m.id),links=Array.isArray(m.links)?m.links.filter(id=>id!==m.id&&room.atlas.some(x=>x.id===id)).slice(0,12):null;if(a){if(f.name)a.name=f.name;a.desc=f.desc;a.notes=f.notes;a.icon=f.icon;a.kind=f.kind;if(links)a.links=links;}else if(room.atlas.length<200){room.atlas.push({id:uid(),parent:room.atlas.some(x=>x.id===m.parent)?m.parent:null,name:f.name||'New area',desc:f.desc,notes:f.notes,icon:f.icon,kind:f.kind,links:[],shown:false});}}
+    else if(m.type==='atlasimport'&&dm&&Array.isArray(m.atlas)){const src=m.atlas.filter(r=>r&&typeof r==='object'&&r.id).slice(0,200),idm=Object.create(null);src.forEach(r=>{idm[r.id]=uid();});room.atlas=src.map(r=>{const f=nodeFields(r),n={id:idm[r.id],parent:idm[r.parent]||null,name:f.name||'Area',desc:f.desc,notes:f.notes,icon:f.icon,kind:f.kind,links:(Array.isArray(r.links)?r.links:[]).map(i=>idm[i]).filter(Boolean).slice(0,12),shown:!!r.shown};if(typeof r.x==='number'&&typeof r.y==='number'){n.x=Math.max(4,Math.min(96,r.x));n.y=Math.max(5,Math.min(65,r.y));}return n;});room.atlasLoc=idm[m.loc]||null;if(Array.isArray(m.themes)){m.themes.slice(0,12).forEach(t=>{const c=cleanTheme(t);if(c&&Object.keys(room.themes).length<12)room.themes['c_'+uid()]=c;});}glog('The DM loaded a saved world.');}
     else if(m.type==='atlaspos'&&dm){const a=room.atlas.find(x=>x.id===m.id);if(a){a.x=Math.max(4,Math.min(96,+m.x||50));a.y=Math.max(5,Math.min(65,+m.y||35));}}
     else if(m.type==='atlasparty'&&dm){const a=room.atlas.find(x=>x.id===m.id);if(a){room.atlasLoc=a.id;glog('The party travels to '+a.name+'.');}}
     else if(m.type==='atlasshow'&&dm){const a=room.atlas.find(x=>x.id===m.id);if(a){a.shown=!a.shown;if(a.shown)glog('The DM reveals a place: '+a.name+'.');}}
