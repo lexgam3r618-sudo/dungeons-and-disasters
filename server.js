@@ -2,7 +2,7 @@ const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer}=require('ws');
 global.THEMES=require('./themes.js');
 const createHost=require('./engine.js');
-const FILES={'/':'index.html','/index.html':'index.html','/themes.js':'themes.js','/engine.js':'engine.js','/test':'test.html'};
+const FILES={'/':'index.html','/index.html':'index.html','/themes.js':'themes.js','/engine.js':'engine.js','/extras.js':'extras.js','/test':'test.html'};
 process.on('uncaughtException',e=>console.error('Uncaught:',e));
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8'};
 const sessions=new Map(),rooms=new Map();

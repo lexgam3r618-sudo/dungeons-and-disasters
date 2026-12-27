@@ -12,3 +12,4 @@ space:T('🚀 Space Opera','#05061a','#16194a','#6ec8ff',['Pilot','Engineer','Ps
 superhero:T('🦸 Superheroes','#1a1a40','#2d2d7a','#ff4d4d',['Speedster','Brawler','Mastermind','Mystic','Gadgeteer','Shapeshifter'],["A villain gives the city 24 hours to unmask a hero.","A meteor gives powers to ordinary people, including a rival.","Your team is framed for a bank robbery."],['#1d2b6b','#d4453d'],'💥⚡🌟',['🦸|Hero HQ|Your secret base.','🏦|First City Bank|A heist is underway.','⚗️|Research Lab|Experiments gone wrong.','🌆|City Rooftops|The best view for patrols.','🦹|Villain Lair|Traps in every hallway.','🏟️|Stadium|Thousands of people in danger.','🌉|Harbor Bridge|A showdown over the water.'])
 };
 if(typeof module!=='undefined')module.exports=THEMES;
+if(typeof document!=='undefined'){document.addEventListener('DOMContentLoaded',function(){var s=document.createElement('script');s.src='extras.js';document.body.appendChild(s);});}
