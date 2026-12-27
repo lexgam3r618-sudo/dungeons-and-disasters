@@ -2,7 +2,7 @@ const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer}=require('ws');
 global.THEMES=require('./themes.js');
 const createHost=require('./engine.js');
-const FILES={'/':'index.html','/index.html':'index.html','/themes.js':'themes.js','/engine.js':'engine.js','/extras.js':'extras.js','/test':'test.html'};
+const FILES={'/':'index.html','/index.html':'index.html','/themes.js':'themes.js','/engine.js':'engine.js','/extras.js':'extras.js','/more.js':'more.js','/test':'test.html'};
 process.on('uncaughtException',e=>console.error('Uncaught:',e));
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8'};
 const sessions=new Map(),rooms=new Map();
@@ -71,6 +71,7 @@ const server=http.createServer((req,res)=>{
   if(!f){res.writeHead(404);return res.end('Not found');}
   fs.readFile(path.join(__dirname,f),(e,data)=>{
     if(e){res.writeHead(500);return res.end('Error');}
+    if(f==='index.html')data=Buffer.from(String(data).replace('</body>','<script src="more.js"></script></body>'));
     res.writeHead(200,{'Content-Type':TYPES[path.extname(f)],'Cache-Control':'no-cache'});res.end(data);});
 });
 const wss=new WebSocketServer({server});
