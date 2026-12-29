@@ -71,7 +71,6 @@ const server=http.createServer((req,res)=>{
   if(!f){res.writeHead(404);return res.end('Not found');}
   fs.readFile(path.join(__dirname,f),(e,data)=>{
     if(e){res.writeHead(500);return res.end('Error');}
-    if(f==='index.html')data=Buffer.from(String(data).replace('</body>','<script src="more.js"></script></body>'));
     res.writeHead(200,{'Content-Type':TYPES[path.extname(f)],'Cache-Control':'no-cache'});res.end(data);});
 });
 const wss=new WebSocketServer({server});
