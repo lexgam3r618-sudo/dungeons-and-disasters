@@ -109,10 +109,9 @@ function toggleMute(){
 function card(){
   var c=document.getElementById('voiceCard');
   if(!c){
-    var g=document.getElementById('game');if(!g)return null;
+    var g=document.getElementById('t_chat');if(!g)return null;
     c=document.createElement('div');c.className='card';c.id='voiceCard';
-    var bar=document.getElementById('presenceBar');
-    if(bar&&bar.parentNode===g)bar.insertAdjacentElement('afterend',c);else g.insertAdjacentElement('afterbegin',c);
+    g.insertAdjacentElement('afterbegin',c);
     c.addEventListener('click',function(e){
       var b=e.target.closest&&e.target.closest('button[data-v]');if(!b)return;
       var a=b.dataset.v;
@@ -153,7 +152,7 @@ function init(){
   if(typeof window.handle==='function'){var hh=window.handle;window.handle=function(m){if(m&&m.type==='rtc'){try{onRtc(m);}catch(e){}return;}hh(m);};}
   if(typeof window.render==='function'){var rr=window.render;window.render=function(){try{rr();}finally{after();}};}
   window.addEventListener('pagehide',function(){if(inVoice)leaveVoice();});
-  try{UPDATES.unshift({id:'2026-12-29e',title:'December 29, late',items:['Voice chat in the browser: press Join voice at the top of the game, allow the microphone, and talk with your party. Use headphones to avoid echo.']});showUpdates();}catch(e){}
+  try{UPDATES.unshift({id:'2026-12-29e',title:'December 29, late',items:['Voice chat in the browser: open the Chat tab, press Join voice, allow the microphone, and talk with your party. Use headphones to avoid echo.']});showUpdates();}catch(e){}
   after();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
