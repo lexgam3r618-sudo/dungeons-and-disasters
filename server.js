@@ -2,7 +2,8 @@ const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer}=require('ws');
 global.THEMES=require('./themes.js');
 const createHost=require('./engine.js');
-const FILES={'/':'index.html','/index.html':'index.html','/themes.js':'themes.js','/engine.js':'engine.js','/extras.js':'extras.js','/more.js':'more.js','/test':'test.html'};
+const FILES={'/':'index.html','/index.html':'index.html','/themes.js':'themes.js','/engine.js':'engine.js','/extras.js':'extras.js','/ux.js':'ux.js','/more.js':'more.js','/test':'test.html'};
+const CONCAT={'extras.js':['extras.js','ux.js']};
 process.on('uncaughtException',e=>console.error('Uncaught:',e));
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8'};
 const sessions=new Map(),rooms=new Map();
@@ -69,9 +70,13 @@ const server=http.createServer((req,res)=>{
   }
   const f=FILES[u.pathname];
   if(!f){res.writeHead(404);return res.end('Not found');}
-  fs.readFile(path.join(__dirname,f),(e,data)=>{
-    if(e){res.writeHead(500);return res.end('Error');}
-    res.writeHead(200,{'Content-Type':TYPES[path.extname(f)],'Cache-Control':'no-cache'});res.end(data);});
+  const parts=CONCAT[f]||[f];
+  Promise.all(parts.map(p=>fs.promises.readFile(path.join(__dirname,p)).catch(()=>null))).then(bufs=>{
+    if(!bufs[0]){res.writeHead(500);return res.end('Error');}
+    const out=[];
+    bufs.forEach((b,i)=>{if(b){if(i)out.push(Buffer.from('\n'));out.push(b);}});
+    res.writeHead(200,{'Content-Type':TYPES[path.extname(f)],'Cache-Control':'no-cache'});res.end(Buffer.concat(out));
+  });
 });
 const wss=new WebSocketServer({server});
 wss.on('error',e=>console.error('wss error:',e));
