@@ -41,6 +41,12 @@ function onMessage(conn,raw){
     return;
   }
   conn.room.last=Date.now();
+  if(m.type==='rtc'){
+    if(!conn.p||String(raw).length>20000)return;
+    const out=JSON.stringify({type:'rtc',from:conn.p.id,data:m.data});
+    conn.room.conns.forEach(c=>{if(c.p&&c.p.id===m.to&&c.readyState===1)c.send(out);});
+    return;
+  }
   try{conn.room.host.message(conn.cid,raw,conn);}catch(e){console.error(e);}
 }
 function onClose(conn){if(conn.room&&conn.cid){try{conn.room.host.message(conn.cid,'{"type":"bye"}',conn);}catch(e){}conn.room.conns.delete(conn.cid);}}
@@ -57,6 +63,11 @@ const server=http.createServer((req,res)=>{
       res.writeHead(200,{'Content-Type':'application/json'});res.end('{"ok":true}');
     });
     return;
+  }
+  if(u.pathname==='/api/ice'){
+    const s=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}];
+    if(process.env.TURN_URLS)s.push({urls:process.env.TURN_URLS.split(',').map(x=>x.trim()).filter(Boolean),username:process.env.TURN_USER||'',credential:process.env.TURN_PASS||''});
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify(s));
   }
   if(u.pathname==='/api/poll'){
     const c=sessions.get(sid);
