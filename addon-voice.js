@@ -137,6 +137,25 @@ function paint(force){
     else if(!Object.keys(peers).length)h+='<p class="hint" style="margin:6px 0 0">Waiting for others to join voice.</p>';
   }
   if(force||c.dataset.h!==h){c.dataset.h=h;c.innerHTML=h;speakUi();}
+  pill();
+}
+function pill(){
+  var p=document.getElementById('voicePill');
+  if(!p){
+    p=document.createElement('div');p.id='voicePill';document.body.appendChild(p);
+    p.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('button[data-v]');if(!b)return;
+      if(b.dataset.v==='mute')toggleMute();
+      else if(b.dataset.v==='open'){try{showTab('chat');}catch(x){}}
+    });
+  }
+  var on=inVoice&&!(typeof curTab!=='undefined'&&curTab==='chat');
+  p.style.display=on?'flex':'none';
+  if(on){
+    var n=Object.keys(peers).filter(function(id){return peers[id].pc.connectionState==='connected';}).length;
+    var h='<button class="mini ghost" data-v="open">In voice with '+n+'</button><button class="mini'+(muted?'':' ghost')+'" data-v="mute">'+(muted?'Unmute':'Mute')+'</button>';
+    if(p.dataset.h!==h){p.dataset.h=h;p.innerHTML=h;}
+  }
 }
 function after(){
   try{
@@ -145,12 +164,13 @@ function after(){
     paint(false);
   }catch(e){}
 }
-var CSS=".vrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.vlist{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}.vp{display:inline-flex;align-items:center}.vdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#6b7280;margin-right:6px}.vdot.on{background:#45e07a;box-shadow:0 0 0 3px #45e07a55,0 0 10px #45e07a}#voiceCard{padding:10px 14px}";
+var CSS=".vrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.vlist{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}.vp{display:inline-flex;align-items:center}.vdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#6b7280;margin-right:6px}.vdot.on{background:#45e07a;box-shadow:0 0 0 3px #45e07a55,0 0 10px #45e07a}#voiceCard{padding:10px 14px}#voicePill{position:fixed;right:12px;bottom:14px;z-index:46;display:none;gap:6px;align-items:center;background:#000d;border:1px solid var(--gold,#f5b83d);border-radius:999px;padding:4px 8px;box-shadow:0 6px 18px #000a}@media (max-width:700px){#voicePill{bottom:98px}}";
 function init(){
   if(document.getElementById('voice-css'))return;
   var st=document.createElement('style');st.id='voice-css';st.textContent=CSS;document.head.appendChild(st);
   if(typeof window.handle==='function'){var hh=window.handle;window.handle=function(m){if(m&&m.type==='rtc'){try{onRtc(m);}catch(e){}return;}hh(m);};}
   if(typeof window.render==='function'){var rr=window.render;window.render=function(){try{rr();}finally{after();}};}
+  if(typeof window.showTab==='function'){var sh=window.showTab;window.showTab=function(t){sh(t);try{pill();}catch(e){}};}
   window.addEventListener('pagehide',function(){if(inVoice)leaveVoice();});
   try{UPDATES.unshift({id:'2026-12-29e',title:'December 29, late',items:['Voice chat in the browser: open the Chat tab, press Join voice, allow the microphone, and talk with your party. Use headphones to avoid echo.']});showUpdates();}catch(e){}
   after();
