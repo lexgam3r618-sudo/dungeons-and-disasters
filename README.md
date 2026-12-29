@@ -10,8 +10,7 @@ A browser-based tabletop adventure for one Dungeon Master and up to four players
 - Dice with advantage and disadvantage, skill checks, secret DM rolls and DM roll calls
 - Character sheets with 13 classes, plus an Adventure sheet with gold, XP and level, conditions, spell slots, death saves and an inventory
 - Combat tracker, initiative, a battle board and an optional grid battle map where everyone moves their own token
-- Chat with whispers and in-character messages
-- Voice chat in the browser
+- Chat with whispers and in-character messages, and voice chat in the browser
 - Online dots, alerts for your turn and whispers, and a phone layout with a bottom tab bar
 - Settings for Lite mode, larger text and high contrast
 - DM tools: Rules tools, Undo, monster maker, bestiary, Starter kit, Quick start checklist, Atlas, player stats, pictures and world export and import
@@ -25,7 +24,7 @@ The tab bar appears once the DM presses Start adventure. On phones it moves to t
 | Map | Everyone | The theme map. The DM taps a place to move the party and can add places |
 | Play | Everyone | A picture from the DM, the current scene, roll requests, the battle board, the battle map, combat order, dice and the table log |
 | Party | Everyone | Party list, your character sheet and your Adventure sheet |
-| Chat | Everyone | Messages, whispers and in-character speech. The DM can delete messages |
+| Chat | Everyone | Voice chat, messages, whispers and in-character speech. The DM can delete messages |
 | DM hub | DM only | Quick start checklist, Starter kit, theme, scene, pictures and battle map, roll requests, player controls, Rules tools, monster maker, bestiary and fight controls |
 | Atlas | Everyone | The DM builds a world of areas with icons, types, connections and private notes. Players only see areas the DM has revealed, and never the notes |
 | Stats and foes | DM only | Edit any player's numbers, abilities and spells, and sort foes and the bestiary by health, armor, CR or type |
@@ -49,7 +48,7 @@ The tab bar appears once the DM presses Start adventure. On phones it moves to t
 
 ## Voice chat
 
-Press Join voice at the top of the game and allow the microphone. Voices go directly between browsers (WebRTC). The server only passes the connection setup messages. Headphones help prevent echo.
+Open the Chat tab, press Join voice and allow the microphone. Voices go directly between browsers (WebRTC). The server only passes the connection setup messages. Headphones help prevent echo.
 
 Some networks, such as phone data or strict school and work networks, block direct connections. Those players need a relay (TURN) server. To add one, set these environment variables on your host and restart:
 
@@ -82,7 +81,7 @@ Saved monsters in the bestiary stay in the DM's browser. Player characters, heal
 
 Everyone needs their own phone, tablet or computer with a browser.
 
-- Voice: use the built-in voice chat, or any call app you like next to the game.
+- Voice: use the built-in voice chat in the Chat tab, or any call app you like next to the game.
 - Video call (Discord, Zoom, Meet): the DM opens the site, creates a lobby and pastes the invite link into the call chat. Nobody has to share their screen, because everyone sees the same map, dice rolls and log on their own device.
 - In person: each player joins from their own phone. The DM can use a laptop and cast or plug in to a TV to show the Map tab to the table.
 - Up to four players and one DM can join a room.
